@@ -21,6 +21,8 @@ import dev.vibecode.render.McCanvas;
 import dev.vibecode.ui.ClickGui;
 import dev.vibecode.ui.UiFont;
 import dev.vibecode.ui.hud.Hud;
+import dev.vibecode.ui.hud.HudLayout;
+import dev.vibecode.ui.hud.Toasts;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -62,6 +64,8 @@ public final class Vibecode implements ClientModInitializer {
         keyCategory = KeyBinding.Category.create(Identifier.of("vibecode", "main"));
         registerModules();
         ModuleManager.setSaveHook(Config::markDirty);
+        ModuleManager.setToggleHook(Toasts::push);
+        HudLayout.setChangeHook(Config::markDirty);
         boolean firstRun = !Config.exists();
         Config.load();
         if (firstRun) {
@@ -99,6 +103,8 @@ public final class Vibecode implements ClientModInitializer {
         register(new HudModule("coordinates", "Coordinates", "Your position", Icons.COMPASS), true);
         register(new HudModule("cps", "CPS Display", "Clicks per second", Icons.MOUSE), true);
         register(new HudModule("ping", "Ping", "Server latency", Icons.WIFI), true);
+        register(new HudModule("speed", "Speedometer", "Horizontal blocks per second", Icons.ARROW_UP_RIGHT), true);
+        register(new HudModule("clock", "World Clock", "In-game time of day", Icons.CLOCK), false);
         register(new HudModule("keystrokes", "Keystrokes", "Movement keys", Icons.KEYBOARD), true);
         register(new HudModule("armor", "Armor Status", "Gear durability", Icons.SHIELD), true);
 

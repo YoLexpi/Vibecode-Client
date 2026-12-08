@@ -58,6 +58,22 @@ public final class GameHudData implements HudData {
     }
 
     @Override
+    public double speed() {
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        if (player == null) {
+            return 0;
+        }
+        var velocity = player.getVelocity();
+        return Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z) * 20.0;
+    }
+
+    @Override
+    public long worldTime() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        return client.world == null ? 0L : client.world.getTimeOfDay();
+    }
+
+    @Override
     public boolean keyDown(int glfwKey) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.getWindow() == null) {

@@ -3,6 +3,7 @@ package dev.vibecode;
 import dev.vibecode.core.Module;
 import dev.vibecode.core.ModuleManager;
 import dev.vibecode.core.Setting;
+import dev.vibecode.ui.hud.HudLayout;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -38,6 +39,7 @@ public final class Config {
                 properties.setProperty("module." + module.id() + ".setting." + setting.id(), setting.serialize());
             }
         }
+        HudLayout.save(properties);
         try {
             Files.createDirectories(PATH.getParent());
             try (OutputStream out = Files.newOutputStream(PATH)) {
@@ -78,6 +80,7 @@ public final class Config {
                 }
             }
         }
+        HudLayout.load(properties);
     }
 
     public static boolean exists() {

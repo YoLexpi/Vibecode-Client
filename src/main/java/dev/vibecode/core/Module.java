@@ -78,6 +78,7 @@ public class Module {
         } else {
             onDisable();
         }
+        ModuleManager.notifyToggle(this);
         ModuleManager.saveSoon();
     }
 

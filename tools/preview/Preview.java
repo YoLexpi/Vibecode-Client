@@ -12,6 +12,7 @@ import dev.vibecode.ui.Theme;
 import dev.vibecode.ui.UiFont;
 import dev.vibecode.ui.hud.Hud;
 import dev.vibecode.ui.hud.HudData;
+import dev.vibecode.ui.hud.Toasts;
 
 import javax.imageio.ImageIO;
 import java.awt.AlphaComposite;
@@ -54,6 +55,7 @@ public final class Preview {
         renderClickGui(out, "clickgui-settings.png", 1280, 720, Category.VISUAL, "zoom", 380, 260);
         renderClickGui(out, "clickgui-movement.png", 1280, 720, Category.MOVEMENT, null, -1, -1);
         renderHud(out, "hud.png");
+        renderHudEditor(out, "hud-editor.png");
     }
 
     static void register() {
@@ -62,6 +64,7 @@ public final class Preview {
         Module zoom = new Module("zoom", "Zoom", "Smooth hold-to-zoom", Category.VISUAL, Icons.SEARCH);
         zoom.addSetting(new NumberSetting("factor", "Strength", 4.0, 1.5, 12.0, 0.5, "x"));
         zoom.addSetting(new BoolSetting("scroll", "Scroll to adjust", true));
+        zoom.setKey(67);
         zoom.setEnabledSilently(true);
         Module nobob = new Module("nobobbing", "No View Bobbing", "No camera wobble", Category.VISUAL, Icons.EYE);
         Module nohurt = new Module("nohurtcam", "No Hurt Cam", "No damage shake", Category.VISUAL, Icons.HEART);
@@ -82,6 +85,8 @@ public final class Preview {
         ModuleManager.register(hud("coordinates", "Coordinates", "Your position", Icons.COMPASS));
         ModuleManager.register(hud("cps", "CPS Display", "Clicks per second", Icons.MOUSE));
         ModuleManager.register(hud("ping", "Ping", "Server latency", Icons.WIFI));
+        ModuleManager.register(hud("speed", "Speedometer", "Horizontal blocks per second", Icons.ARROW_UP_RIGHT));
+        ModuleManager.register(hud("clock", "World Clock", "In-game time of day", Icons.CLOCK));
         ModuleManager.register(hud("keystrokes", "Keystrokes", "Movement keys", Icons.KEYBOARD));
         ModuleManager.register(hud("armor", "Armor Status", "Gear durability", Icons.SHIELD));
         Module crosshair = new Module("crosshair", "Custom Crosshair", "Cleaner crosshair", Category.HUD, Icons.TARGET);
@@ -101,38 +106,44 @@ public final class Preview {
 
     static void renderClickGui(File out, String name, int w, int h, Category category, String settingsFor,
                                double mouseX, double mouseY) throws Exception {
-        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = image.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-
-        // fake game background so transparency is readable
-        g.setPaint(new GradientPaint(0, 0, new java.awt.Color(30, 60, 45), w, h, new java.awt.Color(12, 18, 26)));
-        g.fillRect(0, 0, w, h);
-        for (int i = 0; i < 40; i++) {
-            int x = (i * 137) % w;
-            int y = (i * 89) % h;
-            g.setColor(new java.awt.Color(255, 255, 255, 8));
-            g.fillRect(x, y, 90, 60);
-        }
-
-        AwtCanvas canvas = new AwtCanvas(g, 2f);
+        // settle every animation on a scratch buffer first, then paint one clean frame
+        BufferedImage scratch = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D sg = scratch.createGraphics();
+        sg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        AwtCanvas warmup = new AwtCanvas(sg, 2f);
         ClickGui gui = new ClickGui();
         gui.open();
-        // settle animations
         for (int i = 0; i < 20; i++) {
-            gui.render(canvas, w / 2, h / 2, 0, 0, 0.05f);
+            gui.render(warmup, w / 2, h / 2, mouseX, mouseY, 0.05f);
         }
         gui.selectCategory(category);
         if (settingsFor != null) {
             gui.openSettings(settingsFor);
         }
-        for (int i = 0; i < 12; i++) {
-            gui.render(canvas, w / 2, h / 2, mouseX, mouseY, 0.05f);
+        for (int i = 0; i < 14; i++) {
+            gui.render(warmup, w / 2, h / 2, mouseX, mouseY, 0.05f);
         }
+        sg.dispose();
+
+        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        paintGameBackdrop(g, w, h);
+        gui.render(new AwtCanvas(g, 2f), w / 2, h / 2, mouseX, mouseY, 0f);
         g.dispose();
         ImageIO.write(image, "png", new File(out, name));
         System.out.println("wrote " + name);
+    }
+
+    static void paintGameBackdrop(Graphics2D g, int w, int h) {
+        g.setPaint(new GradientPaint(0, 0, new java.awt.Color(96, 150, 214), 0, h, new java.awt.Color(48, 82, 52)));
+        g.fillRect(0, 0, w, h);
+        g.setColor(new java.awt.Color(40, 70, 40));
+        g.fillRect(0, h / 2, w, h / 2);
+        g.setColor(new java.awt.Color(255, 235, 180, 60));
+        g.fillOval(w - 300, -120, 400, 400);
     }
 
     static void renderHud(File out, String name) throws Exception {
@@ -142,16 +153,34 @@ public final class Preview {
         Graphics2D g = image.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        paintGameBackdrop(g, w, h);
 
-        g.setPaint(new GradientPaint(0, 0, new java.awt.Color(96, 150, 214), 0, h, new java.awt.Color(48, 82, 52)));
-        g.fillRect(0, 0, w, h);
-        g.setColor(new java.awt.Color(40, 70, 40));
-        g.fillRect(0, h / 2, w, h / 2);
-        g.setColor(new java.awt.Color(255, 235, 180, 60));
-        g.fillOval(w - 300, -120, 400, 400);
-
+        Toasts.push("Toggle Sprint", true);
+        Toasts.push("Fullbright", false);
+        // let the slide-in finish so the screenshot shows the settled cards
+        Thread.sleep(220L);
         Hud hud = new Hud();
         hud.render(new AwtCanvas(g, 2f), w / 2, h / 2, new FakeData());
+        g.dispose();
+        ImageIO.write(image, "png", new File(out, name));
+        System.out.println("wrote " + name);
+    }
+
+    static void renderHudEditor(File out, String name) throws Exception {
+        int w = 1280;
+        int h = 720;
+        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        paintGameBackdrop(g, w, h);
+
+        AwtCanvas canvas = new AwtCanvas(g, 2f);
+        ClickGui gui = new ClickGui();
+        gui.open();
+        gui.setHudEditor(true);
+        new Hud().render(canvas, w / 2, h / 2, new FakeData());
+        gui.render(canvas, w / 2, h / 2, 300, 260, 0.05f);
         g.dispose();
         ImageIO.write(image, "png", new File(out, name));
         System.out.println("wrote " + name);
@@ -191,6 +220,16 @@ public final class Preview {
         @Override
         public int cpsRight() {
             return 4;
+        }
+
+        @Override
+        public double speed() {
+            return 5.4;
+        }
+
+        @Override
+        public long worldTime() {
+            return 6200L;
         }
 
         @Override
@@ -331,6 +370,17 @@ public final class Preview {
         @Override
         public float ascent(float size) {
             return UiFont.INSTANCE.ascent(size);
+        }
+
+        /** Armour previews have no item renderer, so draw a neutral slot instead. */
+        @Override
+        public void item(Object stack, float x, float y, float size) {
+            g.setColor(new java.awt.Color(255, 255, 255, 18));
+            g.fill(new RoundRectangle2D.Float(x * scale, y * scale, size * scale, size * scale,
+                    4 * scale, 4 * scale));
+            g.setColor(new java.awt.Color(255, 255, 255, 48));
+            g.draw(new RoundRectangle2D.Float(x * scale + 0.5f, y * scale + 0.5f,
+                    size * scale - 1, size * scale - 1, 4 * scale, 4 * scale));
         }
 
         @Override

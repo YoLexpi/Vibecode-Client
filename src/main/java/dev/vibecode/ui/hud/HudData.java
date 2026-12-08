@@ -18,6 +18,12 @@ public interface HudData {
 
     int cpsRight();
 
+    /** Horizontal movement in blocks per second. */
+    double speed();
+
+    /** World time of day in ticks (0..24000, dawn at 0). */
+    long worldTime();
+
     boolean keyDown(int glfwKey);
 
     /** Four armour slots (helmet first) followed by the held item; nulls allowed. */

@@ -22,6 +22,10 @@ fight — plus the quality-of-life modules you actually use.
 | --- | --- |
 | ![HUD category](docs/preview/clickgui-hud.png) | ![HUD](docs/preview/hud.png) |
 
+| HUD editor — drag anything, it stays there |
+| --- |
+| ![HUD editor](docs/preview/hud-editor.png) |
+
 ---
 
 ## Why Vibecode
@@ -32,6 +36,10 @@ fight — plus the quality-of-life modules you actually use.
   corners, no shader hacks.
 - **No text overflow.** Every label is measured against its own box and truncated with an ellipsis,
   so module names and descriptions always stay inside their cards.
+- **A HUD you can move.** Open the HUD category, press **Edit HUD** and drag any element. Edges snap,
+  positions are saved as screen fractions, and a single click resets the layout.
+- **Feedback, not noise.** Toggling a module slides in a small card bottom-right; hovering a clipped
+  label or a control explains it in a tooltip instead of overlapping the next card.
 - **Lightweight.** Client side only, no background services, no config server, ~250 KB of jar.
 
 ## Modules
@@ -43,6 +51,8 @@ fight — plus the quality-of-life modules you actually use.
 | No View Bobbing | Coordinates | Auto Jump | |
 | No Hurt Cam | CPS Display | | |
 | | Ping | | |
+| | Speedometer | | |
+| | World Clock | | |
 | | Keystrokes | | |
 | | Armor Status | | |
 | | Custom Crosshair | | |
@@ -69,7 +79,8 @@ All keybinds can be changed in the menu (module → settings → Keybind) or in 
 ## Config
 
 Everything is stored in `.minecraft/config/vibecode.properties` as plain text, so profiles are easy to
-copy, share or version.
+copy, share or version. HUD positions live in the same file as `hud.<element>.x` / `hud.<element>.y`
+fractions of the screen, so a dragged layout survives GUI-scale and window-size changes.
 
 ## Build from source
 

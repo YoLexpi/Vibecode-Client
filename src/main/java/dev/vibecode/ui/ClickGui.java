@@ -8,6 +8,8 @@ import dev.vibecode.core.Module;
 import dev.vibecode.core.ModuleManager;
 import dev.vibecode.core.NumberSetting;
 import dev.vibecode.core.Setting;
+import dev.vibecode.ui.hud.HudEditor;
+import dev.vibecode.ui.hud.HudLayout;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -40,6 +42,13 @@ public final class ClickGui {
     private String search = "";
     private boolean searchFocused;
     private float scroll;
+    private boolean hudEditor;
+
+    private String tipTitle;
+    private String tipBody;
+    private String tipFoot;
+    private float viewW;
+    private float viewH;
 
     private final Map<String, Float> hover = new HashMap<>();
     private NumberSetting dragging;
@@ -71,6 +80,7 @@ public final class ClickGui {
         search = "";
         searchFocused = false;
         scroll = 0;
+        setHudEditor(false);
     }
 
     public void close() {
@@ -79,6 +89,20 @@ public final class ClickGui {
         listeningModule = null;
         listeningSetting = null;
         dragging = null;
+        setHudEditor(false);
+    }
+
+    public boolean isHudEditor() {
+        return hudEditor;
+    }
+
+    public void setHudEditor(boolean value) {
+        hudEditor = value;
+        HudEditor.setActive(value);
+        if (value) {
+            settingsModule = null;
+            searchFocused = false;
+        }
     }
 
     public void cancelListening() {
@@ -94,6 +118,10 @@ public final class ClickGui {
                 listeningModule.setKey(keyCode);
             }
             cancelListening();
+            return true;
+        }
+        if (keyCode == 256 && hudEditor) {
+            setHudEditor(false);
             return true;
         }
         if (keyCode == 256) {
@@ -133,6 +161,9 @@ public final class ClickGui {
     public void selectCategory(Category next) {
         this.category = next;
         this.settingsModule = null;
+        if (next != Category.HUD) {
+            setHudEditor(false);
+        }
     }
 
     public void openSettings(String moduleId) {
@@ -147,6 +178,10 @@ public final class ClickGui {
     }
 
     public void mouseDragged(double mouseX, double mouseY) {
+        if (HudEditor.isDragging()) {
+            HudEditor.mouseDragged(mouseX, mouseY, Math.round(viewW), Math.round(viewH));
+            return;
+        }
         if (dragging != null) {
             dragging.setFraction((float) ((mouseX - dragX) / dragW));
         }
@@ -154,6 +189,7 @@ public final class ClickGui {
 
     public void mouseReleased() {
         dragging = null;
+        HudEditor.mouseReleased();
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
@@ -170,6 +206,13 @@ public final class ClickGui {
                 }
                 return true;
             }
+        }
+        if (hudEditor && button == 0 && HudEditor.mouseClicked(mouseX, mouseY)) {
+            return true;
+        }
+        if (hudEditor) {
+            searchFocused = false;
+            return true;
         }
         if (mouseX < panelX || mouseX > panelX + PANEL_W || mouseY < panelY || mouseY > panelY + panelH) {
             close();
@@ -213,12 +256,29 @@ public final class ClickGui {
     public void render(Canvas c, int screenW, int screenH, double mouseX, double mouseY, float dt) {
         float target = open ? 1f : 0f;
         openAnim += (target - openAnim) * Math.min(1f, dt * 16f);
-        if (!open && openAnim < 0.01f) {
+        if (!open && openAnim < 0.01f && !hudEditor) {
             openAnim = 0;
             return;
         }
         hits.clear();
+        tipTitle = null;
+        tipBody = null;
+        tipFoot = null;
+        viewW = screenW;
+        viewH = screenH;
         float anim = ease(openAnim);
+
+        if (hudEditor) {
+            // the editor owns the screen so the overlay stays readable
+            c.rect(0, 0, screenW, screenH, Theme.scaleAlpha(0xFF05060A, 0.3f * anim));
+            HudEditor.render(c, screenW, screenH, mouseX, mouseY);
+            addEditorHits();
+            panelX = -2000f;
+            panelY = -2000f;
+            panelH = 0f;
+            renderTooltip(c, screenW, screenH, mouseX, mouseY);
+            return;
+        }
 
         float wanted = desiredHeight();
         panelH += (wanted - panelH) * Math.min(1f, dt * 14f);
@@ -237,6 +297,70 @@ public final class ClickGui {
 
         renderRail(c, px, py, mouseX, mouseY, anim, dt);
         renderContent(c, px, py, mouseX, mouseY, anim, dt);
+        renderTooltip(c, screenW, screenH, mouseX, mouseY);
+    }
+
+    private void addEditorHits() {
+        float[] reset = HudEditor.resetHit();
+        if (reset != null) {
+            hits.add(new Hit(reset[0], reset[1], reset[2], reset[3], null, HudLayout::resetAll));
+        }
+        float[] done = HudEditor.doneHit();
+        if (done != null) {
+            hits.add(new Hit(done[0], done[1], done[2], done[3], null, () -> setHudEditor(false)));
+        }
+    }
+
+    private void tooltip(String title, String body, String foot) {
+        tipTitle = title;
+        tipBody = body;
+        tipFoot = foot;
+    }
+
+    private void renderTooltip(Canvas c, int screenW, int screenH, double mx, double my) {
+        if (tipTitle == null) {
+            return;
+        }
+        float pad = 7f;
+        float maxW = 196f;
+        float w = c.textWidth(tipTitle, 7.2f, true);
+        if (tipBody != null) {
+            w = Math.max(w, c.textWidth(tipBody, 6.2f, false));
+        }
+        if (tipFoot != null) {
+            w = Math.max(w, c.textWidth(tipFoot, 6f, false));
+        }
+        w = Math.min(maxW, w + pad * 2);
+        float h = pad * 2 + c.textHeight(7.2f);
+        if (tipBody != null) {
+            h += 2f + c.textHeight(6.2f);
+        }
+        if (tipFoot != null) {
+            h += 4f + c.textHeight(6f);
+        }
+        float x = (float) mx + 13f;
+        float y = (float) my + 15f;
+        if (x + w > screenW - 4f) {
+            x = (float) mx - w - 11f;
+        }
+        if (y + h > screenH - 4f) {
+            y = (float) my - h - 11f;
+        }
+        x = Math.max(4f, x);
+        y = Math.max(4f, y);
+        c.roundRect(x, y + 2, w, h, 7f, 0x66000000);
+        c.roundRect(x, y, w, h, 7f, 0xFF2B3040);
+        c.roundRect(x + 1, y + 1, w - 2, h - 2, 6.5f, 0xF60B0D12);
+        float textY = y + pad - 1f;
+        c.text(c.fit(tipTitle, w - pad * 2, 7.2f, true), x + pad, textY, 7.2f, true, Theme.TEXT);
+        if (tipBody != null) {
+            textY += c.textHeight(7.2f) + 2f;
+            c.text(c.fit(tipBody, w - pad * 2, 6.2f, false), x + pad, textY, 6.2f, false, Theme.TEXT_DIM);
+        }
+        if (tipFoot != null) {
+            textY += c.textHeight(6.2f) + 4f;
+            c.text(c.fit(tipFoot, w - pad * 2, 6f, false), x + pad, textY, 6f, false, Theme.ACCENT);
+        }
     }
 
     private void renderRail(Canvas c, float px, float py, double mx, double my, float anim, float dt) {
@@ -340,6 +464,26 @@ public final class ClickGui {
                 Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.RED, ch), anim));
         hits.add(new Hit(closeX, searchY, closeSize, closeSize, null, this::close));
 
+        if (!searching && category == Category.HUD) {
+            float bw = 80f;
+            float bh = closeSize;
+            float bx = searchX - bw - 8f;
+            boolean editing = hudEditor;
+            float ehov = animate("hudedit", inside(mx, my, bx, searchY, bw, bh), dt);
+            c.roundRect(bx, searchY, bw, bh, 8f, Theme.scaleAlpha(editing ? Theme.ACCENT_OUTLINE
+                    : Theme.lerp(Theme.INPUT, Theme.STROKE, ehov), anim));
+            c.roundRect(bx + 1, searchY + 1, bw - 2, bh - 2, 7.5f,
+                    Theme.scaleAlpha(editing ? Theme.ACCENT_SOFT : Theme.lerp(Theme.INPUT, Theme.INPUT_HOVER, ehov), anim));
+            c.icon(Icons.DRAG, bx + 9, searchY + (bh - 9f) / 2f, 9f,
+                    Theme.scaleAlpha(editing ? Theme.ACCENT : Theme.lerp(Theme.TEXT_MUTED, Theme.TEXT, ehov), anim));
+            c.text(editing ? "Editing" : "Edit HUD", bx + 22, searchY + (bh - c.textHeight(6.8f)) / 2f, 6.8f,
+                    true, Theme.scaleAlpha(editing ? Theme.TEXT : Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, ehov), anim));
+            hits.add(new Hit(bx, searchY, bw, bh, null, () -> setHudEditor(!hudEditor)));
+            if (ehov > 0.4f && !editing) {
+                tooltip("HUD Editor", "Drag any element where you want it", "Positions save automatically");
+            }
+        }
+
         float gridTop = py + GRID_TOP;
         float gridHeight = panelH - GRID_TOP - FOOTER_H + 6;
         c.pushClip(cx - 2, gridTop, CONTENT_W + 4, gridHeight);
@@ -403,9 +547,12 @@ public final class ClickGui {
         float toggleW = 24;
         float toggleX = x + w - toggleW - 10;
         float textW = toggleX - textX - 8;
-        c.text(c.fit(module.name(), textW, 8.2f, true), textX, y + 9.5f, 8.2f, true,
+        String fittedName = c.fit(module.name(), textW, 8.2f, true);
+        String fittedDesc = c.fit(module.description(), textW, 6.4f, false);
+        boolean clipped = !fittedName.equals(module.name()) || !fittedDesc.equals(module.description());
+        c.text(fittedName, textX, y + 9.5f, 8.2f, true,
                 Theme.scaleAlpha(on ? Theme.TEXT : Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, hov), anim));
-        c.text(c.fit(module.description(), textW, 6.4f, false), textX, y + 22.5f, 6.4f, false,
+        c.text(fittedDesc, textX, y + 22.5f, 6.4f, false,
                 Theme.scaleAlpha(on ? 0xFFA99BC9 : Theme.TEXT_MUTED, anim));
 
         Draw.toggle(c, toggleX, y + (CARD_H - 13) / 2f, toggleW, 13, animate("toggle:" + module.id(), on, dt));
@@ -423,6 +570,13 @@ public final class ClickGui {
             }));
         }
         hits.add(new Hit(x, y, w, CARD_H, null, module::toggle));
+
+        if (hovered && clipped) {
+            tooltip(module.name(), module.description(),
+                    module.hasSettings() ? "Click to toggle | gear for settings" : "Click to toggle");
+        } else if (module.hasSettings() && inside(mx, my, toggleX - 16, y + 11, 14, 14)) {
+            tooltip("Settings", module.name() + " options", "Opens the settings page");
+        }
     }
 
     private void renderSettings(Canvas c, float cx, float cy, double mx, double my, float anim, float dt) {
@@ -457,16 +611,18 @@ public final class ClickGui {
                     Theme.scaleAlpha(Theme.TEXT_DIM, anim));
             c.textCentered("Toggle it from the module list", cx + CONTENT_W / 2f, cy + 100, 6.4f, false,
                     Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
-            renderSettingsFooter(c, cx, cy, anim);
+            renderSettingsFooter(c, cx, cy, mx, my, anim, dt);
             return;
         }
 
-        // faint module glyph fills the empty space below short setting lists
-        c.icon(module.icon(), cx + CONTENT_W / 2f - 30, cy + panelH - FOOTER_H - 78, 60f, 0x0DFFFFFF);
+        // faint module glyph sits in the empty space below short setting lists
+        if (settings.size() <= 2) {
+            c.icon(module.icon(), cx + CONTENT_W / 2f - 22, cy + panelH - FOOTER_H - 52, 44f, 0x0BFFFFFF);
+        }
 
         float rowY = cy + 52;
         c.pushClip(cx, cy + 46, CONTENT_W, panelH - 46 - FOOTER_H);
-        renderKeybindRow(c, module, cx, rowY, 27f, anim);
+        renderKeybindRow(c, module, cx, rowY, 27f, mx, my, anim, dt);
         Draw.divider(c, cx, rowY + 26, CONTENT_W, Theme.scaleAlpha(0xFF14181F, anim));
         rowY += 27f;
         for (Setting setting : settings) {
@@ -500,6 +656,10 @@ public final class ClickGui {
                 float py2 = rowY + (rowH - 19) / 2f;
                 Draw.pill(c, px2, py2, pw, 19, mode.get(), 6.8f, true, false);
                 hits.add(new Hit(px2, py2, pw, 19, null, mode::cycle));
+                if (inside(mx, my, px2, py2, pw, 19)) {
+                    tooltip(setting.name(), "Click to cycle through the options",
+                            String.join(" | ", mode.options()));
+                }
             }
             if (rowY < cy + panelH - FOOTER_H) {
                 Draw.divider(c, cx, rowY - 1, CONTENT_W, Theme.scaleAlpha(0xFF14181F, anim));
@@ -508,10 +668,10 @@ public final class ClickGui {
         }
         c.popClip();
 
-        renderSettingsFooter(c, cx, cy, anim);
+        renderSettingsFooter(c, cx, cy, mx, my, anim, dt);
     }
 
-    private void renderSettingsFooter(Canvas c, float cx, float cy, float anim) {
+    private void renderSettingsFooter(Canvas c, float cx, float cy, double mx, double my, float anim, float dt) {
         Module module = settingsModule;
         float y = cy + panelH - 28;
         Draw.divider(c, cx, y - 5, CONTENT_W, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
@@ -520,15 +680,30 @@ public final class ClickGui {
 
         float resetW = 68;
         float resetX = cx + CONTENT_W - resetW;
-        Draw.pill(c, resetX, y, resetW, 20, "", 6.8f, true, false);
-        c.icon(Icons.RESET, resetX + 9, y + 6, 8f, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        boolean hovered = inside(mx, my, resetX, y, resetW, 20);
+        float glow = animate("reset:" + module.id(), hovered, dt);
+        Draw.pill(c, resetX, y, resetW, 20, "", 6.8f, true, glow > 0.4f);
+        c.icon(Icons.RESET, resetX + 9, y + 6, 8f,
+                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_MUTED, Theme.ACCENT, glow), anim));
         c.text("Reset", resetX + 22, y + (20 - c.textHeight(6.8f)) / 2f, 6.8f, true,
-                Theme.scaleAlpha(Theme.TEXT_DIM, anim));
-        hits.add(new Hit(resetX, y, resetW, 20, null, module::resetSettings));
+                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, glow), anim));
+        hits.add(new Hit(resetX, y, resetW, 20, null, () -> {
+            module.resetSettings();
+            if (module.category() == Category.HUD) {
+                HudLayout.clear(module.id());
+            }
+        }));
+        if (hovered) {
+            tooltip("Reset " + module.name(),
+                    module.hasSettings() ? "Restore every setting to its default" : "Tidy this module back up",
+                    module.category() == Category.HUD && HudLayout.isCustom(module.id())
+                            ? "Also restores the default HUD position" : null);
+        }
     }
 
     /** Keybind row rendered as the first entry of the settings list. */
-    private void renderKeybindRow(Canvas c, Module module, float cx, float rowY, float rowH, float anim) {
+    private void renderKeybindRow(Canvas c, Module module, float cx, float rowY, float rowH,
+                                  double mx, double my, float anim, float dt) {
         c.text("Keybind", cx + 1, rowY + (rowH - c.textHeight(7.6f)) / 2f, 7.6f, false,
                 Theme.scaleAlpha(Theme.TEXT_DIM, anim));
         String label = listeningModule == module ? "Press a key" : Keys.name(module.key());
@@ -540,10 +715,18 @@ public final class ClickGui {
                 Theme.scaleAlpha(listeningModule == module ? Theme.ACCENT : Theme.TEXT_MUTED, anim));
         c.text(label, px + 21, py + (19 - c.textHeight(6.8f)) / 2f, 6.8f, true,
                 Theme.scaleAlpha(listeningModule == module ? Theme.TEXT : Theme.TEXT_DIM, anim));
+        boolean hovered = inside(mx, my, px, py, pw, 19);
+        float glow = animate("bind:" + module.id(), hovered, dt);
+        if (glow > 0.4f && listeningModule != module) {
+            c.roundRect(px, py, pw, 19, 9.5f, Theme.scaleAlpha(Theme.ACCENT_OUTLINE, glow));
+        }
         hits.add(new Hit(px, py, pw, 19, null, () -> {
             listeningModule = module;
             listeningSetting = null;
         }));
+        if (hovered && listeningModule != module) {
+            tooltip("Keybind", "Click, then press the key you want", "Esc clears the bind");
+        }
     }
 
     // ---- helpers ----------------------------------------------------------

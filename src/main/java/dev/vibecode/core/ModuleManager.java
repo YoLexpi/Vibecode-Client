@@ -5,11 +5,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 /** Holds every registered module and the search/category queries the GUI uses. */
 public final class ModuleManager {
     private static final Map<String, Module> MODULES = new LinkedHashMap<>();
     private static Runnable saveHook = () -> {
+    };
+    private static BiConsumer<String, Boolean> toggleHook = (name, on) -> {
     };
 
     private ModuleManager() {
@@ -17,6 +20,15 @@ public final class ModuleManager {
 
     public static void setSaveHook(Runnable hook) {
         saveHook = hook;
+    }
+
+    public static void setToggleHook(BiConsumer<String, Boolean> hook) {
+        toggleHook = hook;
+    }
+
+    /** Called after a module changes state, used for the HUD notifications. */
+    public static void notifyToggle(Module module) {
+        toggleHook.accept(module.name(), module.isEnabled());
     }
 
     public static void saveSoon() {

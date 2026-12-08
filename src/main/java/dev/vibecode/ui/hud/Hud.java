@@ -2,13 +2,18 @@ package dev.vibecode.ui.hud;
 
 import dev.vibecode.core.Category;
 import dev.vibecode.core.Icons;
+import dev.vibecode.core.ModeSetting;
 import dev.vibecode.core.Module;
 import dev.vibecode.core.ModuleManager;
+import dev.vibecode.core.NumberSetting;
+import dev.vibecode.core.Setting;
 import dev.vibecode.ui.Canvas;
-import dev.vibecode.ui.Draw;
 import dev.vibecode.ui.Theme;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /** In-game overlay: watermark and information pills plus keystrokes and armour. */
 public final class Hud {
@@ -16,35 +21,60 @@ public final class Hud {
     private static final float GAP = 3f;
     private static final float PILL_H = 17f;
 
+    /** Bounds of every element drawn on the last frame, for the layout editor. */
+    private static final Map<String, float[]> BOUNDS = new LinkedHashMap<>();
+
+    public static Map<String, float[]> bounds() {
+        return BOUNDS;
+    }
+
     public void render(Canvas c, int screenW, int screenH, HudData data) {
+        BOUNDS.clear();
         if (!data.hasPlayer()) {
             return;
         }
-        float x = PAD;
-        float y = PAD;
+        float colX = PAD;
+        float colY = PAD;
 
         if (on("watermark")) {
-            y += watermark(c, x, y) + GAP;
+            float w = watermarkWidth(c);
+            float h = 20f;
+            float[] at = place("watermark", colX, colY, w, h, screenW, screenH);
+            watermark(c, at[0], at[1]);
+            record("watermark", at[0], at[1], w, h);
+            if (at[2] == 0f) {
+                colY = at[1] + h + GAP;
+            }
         }
         if (on("fps")) {
-            y += pill(c, x, y, Icons.BOLT, fpsColor(data.fps()),
-                    new Seg(String.valueOf(data.fps()), 7.6f, true, Theme.TEXT),
-                    new Seg(" FPS", 6.2f, false, Theme.TEXT_MUTED)) + GAP;
+            Seg[] segs = {new Seg(String.valueOf(data.fps()), 7.6f, true, Theme.TEXT),
+                    new Seg(" FPS", 6.2f, false, Theme.TEXT_MUTED)};
+            colY = stack(c, "fps", colX, colY, screenW, screenH, Icons.BOLT, fpsColor(data.fps()), segs);
         }
         if (on("ping")) {
-            y += pill(c, x, y, Icons.WIFI, pingColor(data.ping()),
-                    new Seg(String.valueOf(data.ping()), 7.6f, true, Theme.TEXT),
-                    new Seg(" MS", 6.2f, false, Theme.TEXT_MUTED)) + GAP;
+            Seg[] segs = {new Seg(String.valueOf(data.ping()), 7.6f, true, Theme.TEXT),
+                    new Seg(" MS", 6.2f, false, Theme.TEXT_MUTED)};
+            colY = stack(c, "ping", colX, colY, screenW, screenH, Icons.WIFI, pingColor(data.ping()), segs);
         }
         if (on("coordinates")) {
-            y += coords(c, x, y, data) + GAP;
+            colY = stack(c, "coordinates", colX, colY, screenW, screenH, data);
         }
         if (on("cps")) {
-            y += pill(c, x, y, Icons.MOUSE, Theme.ACCENT,
-                    new Seg(String.valueOf(data.cpsLeft()), 7.4f, true, Theme.TEXT),
+            Seg[] segs = {new Seg(String.valueOf(data.cpsLeft()), 7.4f, true, Theme.TEXT),
                     new Seg("  |  ", 6.4f, false, Theme.TEXT_MUTED),
                     new Seg(String.valueOf(data.cpsRight()), 7.4f, true, Theme.TEXT),
-                    new Seg(" CPS", 6.2f, false, Theme.TEXT_MUTED)) + GAP;
+                    new Seg(" CPS", 6.2f, false, Theme.TEXT_MUTED)};
+            colY = stack(c, "cps", colX, colY, screenW, screenH, Icons.MOUSE, Theme.ACCENT, segs);
+        }
+        if (on("speed")) {
+            Seg[] segs = {new Seg(String.format(Locale.ROOT, "%.1f", data.speed()), 7.4f, true, Theme.TEXT),
+                    new Seg(" B/S", 6.2f, false, Theme.TEXT_MUTED)};
+            colY = stack(c, "speed", colX, colY, screenW, screenH, Icons.ARROW_UP_RIGHT, Theme.ACCENT2, segs);
+        }
+        if (on("clock")) {
+            Seg[] segs = {new Seg(worldClock(data.worldTime()), 7.4f, true, Theme.TEXT),
+                    new Seg(" TIME", 6.2f, false, Theme.TEXT_MUTED)};
+            colY = stack(c, "clock", colX, colY, screenW, screenH, Icons.CLOCK, Theme.YELLOW, segs);
         }
 
         if (on("armor")) {
@@ -56,6 +86,7 @@ public final class Hud {
         if (on("crosshair")) {
             crosshair(c, screenW, screenH);
         }
+        Toasts.render(c, screenW, screenH);
     }
 
     private record Seg(String text, float size, boolean bold, int color) {
@@ -86,11 +117,62 @@ public final class Hud {
         return Theme.RED;
     }
 
+    /** 0 = dawn, so the day starts at 06:00 like vanilla. */
+    private static String worldClock(long time) {
+        long ticks = ((time % 24000L) + 24000L) % 24000L;
+        long minutes = (ticks * 24L * 60L) / 24000L;
+        long hours = ((minutes / 60L) + 6L) % 24L;
+        return String.format(Locale.ROOT, "%02d:%02d", hours, minutes % 60L);
+    }
+
+    // ---- layout -----------------------------------------------------------
+
+    /**
+     * Resolves an element's position: either its dragged fraction of the screen
+     * or the automatic anchor it was handed. Returns x, y and 0 for "auto".
+     */
+    private static float[] place(String id, float defaultX, float defaultY, float w, float h,
+                                 int screenW, int screenH) {
+        float[] fraction = HudLayout.get(id);
+        float x = fraction == null ? defaultX : fraction[0] * screenW;
+        float y = fraction == null ? defaultY : fraction[1] * screenH;
+        x = Math.max(2f, Math.min(Math.max(2f, screenW - w - 2f), x));
+        y = Math.max(2f, Math.min(Math.max(2f, screenH - h - 2f), y));
+        return new float[]{x, y, fraction == null ? 0f : 1f};
+    }
+
+    private static void record(String id, float x, float y, float w, float h) {
+        BOUNDS.put(id, new float[]{x, y, w, h});
+    }
+
+    /** Draws a pill in the left column and returns the next column Y. */
+    private float stack(Canvas c, String id, float colX, float colY, int screenW, int screenH,
+                        char icon, int iconColor, Seg... segs) {
+        float w = pillWidth(c, segs);
+        float[] at = place(id, colX, colY, w, PILL_H, screenW, screenH);
+        pill(c, at[0], at[1], icon, iconColor, segs);
+        record(id, at[0], at[1], w, PILL_H);
+        return at[2] == 0f ? at[1] + PILL_H + GAP : colY;
+    }
+
+    private float stack(Canvas c, String id, float colX, float colY, int screenW, int screenH, HudData data) {
+        float w = coordsWidth(c, data);
+        float[] at = place(id, colX, colY, w, PILL_H, screenW, screenH);
+        coords(c, at[0], at[1], data);
+        record(id, at[0], at[1], w, PILL_H);
+        return at[2] == 0f ? at[1] + PILL_H + GAP : colY;
+    }
+
+    // ---- elements ---------------------------------------------------------
+
+    private float watermarkWidth(Canvas c) {
+        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.0", 6.2f, false) + 9;
+    }
+
     private float watermark(Canvas c, float x, float y) {
         float h = 20f;
         float textW = c.textWidth("VIBECODE", 8.4f, true);
-        float versionW = c.textWidth("1.0", 6.2f, false);
-        float w = 8 + 14 + 6 + textW + 4 + versionW + 9;
+        float w = watermarkWidth(c);
         c.roundRect(x, y, w, h, 6f, 0xC60B0D12);
         c.roundRect(x, y, w, h, 6f, 0x33232936);
         c.roundRect(x + 1, y + 1, w - 2, h - 2, 5.5f, 0xC60B0D12);
@@ -102,12 +184,16 @@ public final class Hud {
         return h;
     }
 
-    private float pill(Canvas c, float x, float y, char icon, int iconColor, Seg... segments) {
+    private float pillWidth(Canvas c, Seg... segments) {
         float contentW = 0;
         for (Seg seg : segments) {
             contentW += c.textWidth(seg.text, seg.size, seg.bold);
         }
-        float w = 8 + 9 + 5 + contentW + 9;
+        return 8 + 9 + 5 + contentW + 9;
+    }
+
+    private float pill(Canvas c, float x, float y, char icon, int iconColor, Seg... segments) {
+        float w = pillWidth(c, segments);
         c.roundRect(x, y, w, PILL_H, 5f, 0xC60B0D12);
         c.roundRect(x, y, w, PILL_H, 5f, 0x2A232936);
         c.roundRect(x + 1, y + 1, w - 2, PILL_H - 2, 4.5f, 0xC60B0D12);
@@ -120,13 +206,21 @@ public final class Hud {
         return PILL_H;
     }
 
-    private float coords(Canvas c, float x, float y, HudData data) {
+    private float coordsWidth(Canvas c, HudData data) {
         String sx = String.valueOf((int) Math.floor(data.x()));
         String sy = String.valueOf((int) Math.floor(data.y()));
         String sz = String.valueOf((int) Math.floor(data.z()));
         float w = 8 + 9 + 5;
         w += c.textWidth(sx, 7.2f, true) + c.textWidth(sy, 7.2f, true) + c.textWidth(sz, 7.2f, true);
         w += c.textWidth("X  Y  Z", 6.2f, false) + 14;
+        return w;
+    }
+
+    private float coords(Canvas c, float x, float y, HudData data) {
+        String sx = String.valueOf((int) Math.floor(data.x()));
+        String sy = String.valueOf((int) Math.floor(data.y()));
+        String sz = String.valueOf((int) Math.floor(data.z()));
+        float w = coordsWidth(c, data);
         c.roundRect(x, y, w, PILL_H, 5f, 0xC60B0D12);
         c.roundRect(x, y, w, PILL_H, 5f, 0x2A232936);
         c.roundRect(x + 1, y + 1, w - 2, PILL_H - 2, 4.5f, 0xC60B0D12);
@@ -152,14 +246,17 @@ public final class Hud {
         float gap = 3f;
         float blockW = keySize * 3 + gap * 2;
         float blockH = keySize * 3 + gap * 2;
-        float x = screenW - PAD - blockW;
-        float y = screenH - PAD - blockH;
+        float[] at = place("keystrokes", screenW - PAD - blockW, screenH - PAD - blockH,
+                blockW, blockH, screenW, screenH);
+        float x = at[0];
+        float y = at[1];
 
         key(c, x + keySize + gap, y, keySize, "W", data.keyDown(87));
         key(c, x, y + keySize + gap, keySize, "A", data.keyDown(65));
         key(c, x + keySize + gap, y + keySize + gap, keySize, "S", data.keyDown(83));
         key(c, x + (keySize + gap) * 2, y + keySize + gap, keySize, "D", data.keyDown(68));
         key(c, x, y + (keySize + gap) * 2, blockW, "SPACE", data.keyDown(32));
+        record("keystrokes", x, y, blockW, blockH);
     }
 
     private void key(Canvas c, float x, float y, float w, String label, boolean down) {
@@ -189,9 +286,11 @@ public final class Hud {
         float slot = 19f;
         float gap = 3f;
         float w = gear.size() * slot + (gear.size() - 1) * gap;
-        // centred just above the hotbar, clear of the chat box
-        float x = Math.round(screenW / 2f - w / 2f);
-        float y = screenH - 62f;
+        // default: centred just above the hotbar, clear of the chat box
+        float[] at = place("armor", Math.round(screenW / 2f - w / 2f), screenH - 62f, w + 6, slot + 6,
+                screenW, screenH);
+        float x = at[0] + 3f;
+        float y = at[1] + 3f;
         c.roundRect(x - 3, y - 3, w + 6, slot + 6, 6f, 0xC60B0D12);
         c.roundRect(x - 3, y - 3, w + 6, slot + 6, 6f, 0x2A232936);
         c.roundRect(x - 2, y - 2, w + 4, slot + 4, 5.5f, 0xC60B0D12);
@@ -209,6 +308,7 @@ public final class Hud {
                 c.roundRect(sx, y + slot - 2, Math.max(2f, slot * dur), 2.2f, 1.1f, color);
             }
         }
+        record("armor", at[0], at[1], w + 6, slot + 6);
     }
 
     private void crosshair(Canvas c, int screenW, int screenH) {
@@ -238,8 +338,8 @@ public final class Hud {
         if (module == null) {
             return fallback;
         }
-        for (dev.vibecode.core.Setting setting : module.settings()) {
-            if (setting.id().equals(settingId) && setting instanceof dev.vibecode.core.NumberSetting n) {
+        for (Setting setting : module.settings()) {
+            if (setting.id().equals(settingId) && setting instanceof NumberSetting n) {
                 return n.getFloat();
             }
         }
@@ -251,8 +351,8 @@ public final class Hud {
         if (module == null) {
             return fallback;
         }
-        for (dev.vibecode.core.Setting setting : module.settings()) {
-            if (setting.id().equals(settingId) && setting instanceof dev.vibecode.core.ModeSetting m) {
+        for (Setting setting : module.settings()) {
+            if (setting.id().equals(settingId) && setting instanceof ModeSetting m) {
                 return m.get();
             }
         }
