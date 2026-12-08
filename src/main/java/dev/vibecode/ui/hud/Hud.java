@@ -48,7 +48,7 @@ public final class Hud {
         }
 
         if (on("armor")) {
-            armor(c, screenH, data);
+            armor(c, screenW, screenH, data);
         }
         if (on("keystrokes")) {
             keystrokes(c, screenW, screenH, data);
@@ -175,7 +175,7 @@ public final class Hud {
         }
     }
 
-    private void armor(Canvas c, int screenH, HudData data) {
+    private void armor(Canvas c, int screenW, int screenH, HudData data) {
         List<Object> gear = data.gear();
         int shown = 0;
         for (Object stack : gear) {
@@ -189,8 +189,9 @@ public final class Hud {
         float slot = 19f;
         float gap = 3f;
         float w = gear.size() * slot + (gear.size() - 1) * gap;
-        float x = PAD;
-        float y = screenH - PAD - slot - 4f;
+        // centred just above the hotbar, clear of the chat box
+        float x = Math.round(screenW / 2f - w / 2f);
+        float y = screenH - 62f;
         c.roundRect(x - 3, y - 3, w + 6, slot + 6, 6f, 0xC60B0D12);
         c.roundRect(x - 3, y - 3, w + 6, slot + 6, 6f, 0x2A232936);
         c.roundRect(x - 2, y - 2, w + 4, slot + 4, 5.5f, 0xC60B0D12);

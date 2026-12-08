@@ -24,7 +24,7 @@ import dev.vibecode.ui.hud.Hud;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
@@ -50,6 +50,7 @@ public final class Vibecode implements ClientModInitializer {
 
     private static KeyBinding menuKey;
     private static KeyBinding.Category keyCategory;
+    private static boolean pendingStateApply;
 
     public static ClickGui gui() {
         return GUI;
@@ -68,16 +69,20 @@ public final class Vibecode implements ClientModInitializer {
             Crosshair.INSTANCE.setEnabledSilently(true);
         }
         for (Module module : ModuleManager.all()) {
-            module.applyLoadedState();
             registerKeybind(module);
         }
+        pendingStateApply = true;
 
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.vibecode.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, keyCategory));
 
         ClientTickEvents.END_CLIENT_TICK.register(Vibecode::tick);
-        HudRenderCallback.EVENT.register((context, tickCounter) -> HUD.render(
-                new McCanvas(context), context.getScaledWindowWidth(), context.getScaledWindowHeight(), HUD_DATA));
+        HudElementRegistry.addLast(Identifier.of("vibecode", "hud"), (context, tickCounter) -> {
+            if (MinecraftClient.getInstance().options.hudHidden) {
+                return;
+            }
+            HUD.render(new McCanvas(context), context.getScaledWindowWidth(), context.getScaledWindowHeight(), HUD_DATA);
+        });
 
         LOGGER.info("{} {} ready", NAME, VERSION);
     }
@@ -123,6 +128,12 @@ public final class Vibecode implements ClientModInitializer {
     private static void tick(MinecraftClient client) {
         if (client.player == null || client.world == null) {
             return;
+        }
+        if (pendingStateApply) {
+            pendingStateApply = false;
+            for (Module module : ModuleManager.all()) {
+                module.applyLoadedState();
+            }
         }
         if (menuKey.wasPressed()) {
             if (client.currentScreen == null) {
