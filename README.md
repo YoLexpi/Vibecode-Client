@@ -30,9 +30,9 @@ fight — plus the quality-of-life modules you actually use.
 | --- | --- |
 | ![Appearance](docs/preview/clickgui-appearance.png) | ![Scaled HUD](docs/preview/hud-large.png) |
 
-| Profiles — save and switch whole setups |
-| --- |
-| ![Profiles](docs/preview/clickgui-profiles.png) |
+| Profiles — save and switch whole setups | Keybinds — every key in one list |
+| --- | --- |
+| ![Profiles](docs/preview/clickgui-profiles.png) | ![Keybinds](docs/preview/clickgui-keybinds.png) |
 
 ---
 
@@ -49,8 +49,22 @@ fight — plus the quality-of-life modules you actually use.
   own options too: keystrokes can show a shift row plus mouse CPS (buttons light up while held),
   armour prints durability percentages and frames anything about to break, and potion status can list
   only buffs or only debuffs. Holding the zoom key shows its strength under the crosshair.
+- **Know where you are going.** A compass strip at the top of the screen scrolls with your heading:
+  cardinal ticks every 15°, a fixed centre marker and your exact degree number in a chip. The Facing
+  pill shows the same heading in short form for a tighter layout.
+- **Know what you are fighting.** Target HUD reads the entity under your crosshair — name, health
+  number, a gradient health bar with absorption drawn as a second segment, and the distance. It only
+  appears when something is actually in front of you, and the HUD editor shows a sample so you can
+  place it without hunting a mob.
+- **The information a client should have.** Server Info prints the address and how many players are
+  online, Potion Status flashes a red halo around the whole card when any effect has five seconds
+  left, and the Module List is a compact right-aligned array of everything you have turned on.
+- **Every key in one place.** The **Keys** button in the footer opens a keybind manager that lists all
+  modules grouped by category. Click a row, press the new key, and it saves instantly; the small X
+  (or Esc) clears a bind. No more opening twenty settings pages to fix one conflict.
 - **Size it to your screen.** One slider scales the whole overlay from 80% to 145% — chips, text,
-  spacing and toasts grow together, while every element keeps the position you gave it.
+  spacing and toasts grow together, while every element keeps the position you gave it. The potion
+  card drops its least urgent rows on a tall scale instead of colliding with the pills above it.
 - **Setups in one click.** Profiles save everything at once — modules, their settings, keybinds,
   starred modules, the HUD layout, theme and HUD look — so you can jump between PvP, building and
   recording layouts without touching a slider twice.
@@ -61,7 +75,8 @@ fight — plus the quality-of-life modules you actually use.
   toggles show a notification.
 - **Effects at a glance.** Potion Status lists every active effect with its level and a live timer,
   tinted by whether it helps or hurts, soonest to expire on top. Timers turn amber under 30 seconds
-  and pulse red under five, with the expiring row washed behind — no vanilla inventory pause needed.
+  and pulse red under five, the expiring row is washed behind and the whole card gains a pulsing red
+  halo — no vanilla inventory pause needed.
 - **Feedback, not noise.** Toggling a module slides in a small card bottom-right; hovering a clipped
   label or a control explains it in a tooltip instead of overlapping the next card.
 - **Lightweight.** Client side only, no background services, no config server; the jar is about
@@ -73,8 +88,12 @@ fight — plus the quality-of-life modules you actually use.
 | --- | --- | --- | --- |
 | Fullbright | Watermark | Toggle Sprint | Copy Coords |
 | Zoom (hold `C`) | FPS Display | Toggle Sneak | Smooth Camera |
-| No View Bobbing | Coordinates | Auto Jump | Copy Coords |
+| No View Bobbing | Coordinates | Auto Jump | |
 | No Hurt Cam | Facing | | Auto Respawn |
+| | Compass Bar | | |
+| | Target HUD | | |
+| | Server Info | | |
+| | Module List | | |
 | | CPS Display | | |
 | | Ping | | |
 | | Speedometer | | |
@@ -101,7 +120,8 @@ Every module has settings (sliders, switches, modes, keybinds) and remembers the
 | Zoom (hold) | `C` |
 | Copy coordinates | `J` |
 
-All keybinds can be changed in the menu (module → settings → Keybind) or in Minecraft's controls.
+All keybinds can be changed in the menu (**Keys** in the footer, or module → settings → Keybind) or in
+Minecraft's controls.
 
 ## Config
 

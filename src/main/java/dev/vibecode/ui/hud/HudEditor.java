@@ -42,6 +42,11 @@ public final class HudEditor {
         return dragging != null;
     }
 
+    /** True while the layout editor is open, so elements can draw samples. */
+    public static boolean isActive() {
+        return active;
+    }
+
     /** Screen rect of the toolbar reset button, so the GUI can make it clickable. */
     public static float[] resetHit() {
         return resetHit;

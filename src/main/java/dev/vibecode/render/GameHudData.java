@@ -5,12 +5,17 @@ import dev.vibecode.ui.hud.HudData;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
 import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.hit.EntityHitResult;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -160,6 +165,39 @@ public final class GameHudData implements HudData {
                     ticks <= 0 ? -1 : ticks / 20, kind));
         }
         return effects;
+    }
+
+    @Override
+    public HudData.Target target() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null) {
+            return null;
+        }
+        Entity entity = null;
+        if (client.crosshairTarget instanceof EntityHitResult hit) {
+            entity = hit.getEntity();
+        } else if (client.targetedEntity != null) {
+            entity = client.targetedEntity;
+        }
+        if (!(entity instanceof LivingEntity living) || living == client.player) {
+            return null;
+        }
+        return new HudData.Target(living.getName().getString(), living.getHealth(),
+                Math.max(1f, living.getMaxHealth()), living.getAbsorptionAmount(),
+                client.player.distanceTo(living), living instanceof PlayerEntity);
+    }
+
+    @Override
+    public HudData.Server server() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.isInSingleplayer()) {
+            return new HudData.Server("Singleplayer", 1);
+        }
+        ServerInfo entry = client.getCurrentServerEntry();
+        String address = entry == null || entry.address == null || entry.address.isBlank()
+                ? "Multiplayer" : entry.address;
+        int players = client.getNetworkHandler() == null ? 0 : client.getNetworkHandler().getPlayerList().size();
+        return new HudData.Server(address, players);
     }
 
     @Override

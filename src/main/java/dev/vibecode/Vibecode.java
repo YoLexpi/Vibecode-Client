@@ -46,7 +46,7 @@ import java.util.Map;
 
 public final class Vibecode implements ClientModInitializer {
     public static final String NAME = "Vibecode";
-    public static final String VERSION = "1.8.0";
+    public static final String VERSION = "1.9.0";
     public static final Logger LOGGER = LoggerFactory.getLogger(NAME);
 
     private static final ClickGui GUI = new ClickGui();
@@ -108,7 +108,20 @@ public final class Vibecode implements ClientModInitializer {
         register(new HudModule("watermark", "Watermark", "Vibecode badge", Icons.SPARKLE), true);
         register(new HudModule("fps", "FPS Display", "Frames per second", Icons.BOLT), true);
         register(new HudModule("coordinates", "Coordinates", "Your position", Icons.MAP_PIN), true);
-        register(new HudModule("facing", "Facing", "Compass direction", Icons.COMPASS), true);
+        HudModule facing = new HudModule("facing", "Facing", "Compass direction", Icons.COMPASS);
+        facing.addSetting(new BoolSetting("degrees", "Degree readout", true));
+        register(facing, true);
+        HudModule compass = new HudModule("compassbar", "Compass Bar", "Heading strip with degrees", Icons.COMPASS);
+        compass.addSetting(new BoolSetting("degrees", "Degree readout", true));
+        register(compass, true);
+        register(new HudModule("targethud", "Target HUD", "Health of what you aim at", Icons.SWORD), true);
+        HudModule server = new HudModule("serverinfo", "Server Info", "Address and players", Icons.CUBE);
+        server.addSetting(new BoolSetting("players", "Player count", true));
+        register(server, true);
+        HudModule moduleList = new HudModule("modulelist", "Module List", "Enabled modules on screen", Icons.LAYERS);
+        moduleList.addSetting(new ModeSetting("sort", "Sort", new String[]{"Width", "Name"}, 0));
+        moduleList.addSetting(new BoolSetting("hud", "Include HUD elements", false));
+        register(moduleList, true);
         register(new HudModule("cps", "CPS Display", "Clicks per second", Icons.MOUSE), true);
         register(new HudModule("ping", "Ping", "Server latency", Icons.WIFI), true);
         register(new HudModule("speed", "Speedometer", "Horizontal blocks per second", Icons.ARROW_UP_RIGHT), true);
@@ -124,6 +137,7 @@ public final class Vibecode implements ClientModInitializer {
 
         HudModule potions = new HudModule("potionstatus", "Potion Status", "Active effects and timers", Icons.FLASK);
         potions.addSetting(new ModeSetting("show", "Show", new String[]{"All", "Buffs", "Debuffs"}, 0));
+        potions.addSetting(new BoolSetting("alert", "Expiry alert", true));
         register(potions, true);
 
         ModuleManager.register(Crosshair.INSTANCE);

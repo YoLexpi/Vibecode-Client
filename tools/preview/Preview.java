@@ -62,6 +62,7 @@ public final class Preview {
         renderHudEditor(out, "hud-editor.png", 1.25f);
         renderAppearance(out, "clickgui-appearance.png");
         renderProfiles(out, "clickgui-profiles.png", 500, 380);
+        renderKeybinds(out, "clickgui-keybinds.png", 520, 300);
     }
 
     static void register() {
@@ -83,6 +84,17 @@ public final class Preview {
         Module smooth = new Module("smoothcamera", "Smooth Camera", "Cinematic damping", Category.MISC, Icons.CLOCK);
         Module respawn = new Module("autorespawn", "Auto Respawn", "Respawns instantly", Category.MISC, Icons.HEART);
 
+        nobob.setEnabledSilently(true);
+        smooth.setEnabledSilently(true);
+        nobob.setKey(76);
+        nohurt.setKey(77);
+        sprint.setKey(82);
+        sneak.setKey(340);
+        jump.setKey(32);
+        copy.setKey(74);
+        smooth.setKey(75);
+        respawn.setKey(78);
+
         zoom.setFavorite(true);
         sprint.setFavorite(true);
 
@@ -93,7 +105,20 @@ public final class Preview {
         ModuleManager.register(hud("watermark", "Watermark", "Vibecode badge", Icons.SPARKLE));
         ModuleManager.register(hud("fps", "FPS Display", "Frames per second", Icons.BOLT));
         ModuleManager.register(hud("coordinates", "Coordinates", "Your position", Icons.MAP_PIN));
-        ModuleManager.register(hud("facing", "Facing", "Compass direction", Icons.COMPASS));
+        Module facing = hud("facing", "Facing", "Compass direction", Icons.COMPASS);
+        facing.addSetting(new BoolSetting("degrees", "Degree readout", true));
+        ModuleManager.register(facing);
+        Module compass = hud("compassbar", "Compass Bar", "Heading strip with degrees", Icons.COMPASS);
+        compass.addSetting(new BoolSetting("degrees", "Degree readout", true));
+        ModuleManager.register(compass);
+        ModuleManager.register(hud("targethud", "Target HUD", "Health of what you aim at", Icons.SWORD));
+        Module server = hud("serverinfo", "Server Info", "Address and players", Icons.CUBE);
+        server.addSetting(new BoolSetting("players", "Player count", true));
+        ModuleManager.register(server);
+        Module moduleList = hud("modulelist", "Module List", "Enabled modules on screen", Icons.LAYERS);
+        moduleList.addSetting(new ModeSetting("sort", "Sort", new String[]{"Width", "Name"}, 0));
+        moduleList.addSetting(new BoolSetting("hud", "Include HUD elements", false));
+        ModuleManager.register(moduleList);
         ModuleManager.register(hud("cps", "CPS Display", "Clicks per second", Icons.MOUSE));
         ModuleManager.register(hud("ping", "Ping", "Server latency", Icons.WIFI));
         ModuleManager.register(hud("speed", "Speedometer", "Horizontal blocks per second", Icons.ARROW_UP_RIGHT));
@@ -107,6 +132,7 @@ public final class Preview {
         ModuleManager.register(armor);
         Module potions = hud("potionstatus", "Potion Status", "Active effects and timers", Icons.FLASK);
         potions.addSetting(new ModeSetting("show", "Show", new String[]{"All", "Buffs", "Debuffs"}, 0));
+        potions.addSetting(new BoolSetting("alert", "Expiry alert", true));
         ModuleManager.register(potions);
         Module crosshair = new Module("crosshair", "Custom Crosshair", "Cleaner crosshair", Category.HUD, Icons.TARGET);
         crosshair.addSetting(new ModeSetting("style", "Style", new String[]{"Cross", "Dot", "Both"}, 2));
@@ -225,6 +251,34 @@ public final class Preview {
         ImageIO.write(image, "png", new File(out, name));
         System.out.println("wrote " + name);
         Theme.setPalette(0);
+    }
+
+    /** Keybind manager with a few live binds so every row state is visible. */
+    static void renderKeybinds(File out, String name, double mouseX, double mouseY) throws Exception {
+        int w = 1280;
+        int h = 720;
+        BufferedImage scratch = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D sg = scratch.createGraphics();
+        sg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        AwtCanvas warmup = new AwtCanvas(sg, 2f);
+        ClickGui gui = new ClickGui();
+        gui.open();
+        gui.openKeybinds();
+        for (int i = 0; i < 24; i++) {
+            gui.render(warmup, w / 2, h / 2, mouseX, mouseY, 0.05f);
+        }
+        sg.dispose();
+
+        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        paintGameBackdrop(g, w, h);
+        gui.render(new AwtCanvas(g, 2f), w / 2, h / 2, mouseX, mouseY, 0f);
+        g.dispose();
+        ImageIO.write(image, "png", new File(out, name));
+        System.out.println("wrote " + name);
     }
 
     /** Profiles page with a fake store so the list, hover and input all render. */
@@ -383,6 +437,16 @@ public final class Preview {
         @Override
         public float zoomFactor() {
             return 4f;
+        }
+
+        @Override
+        public HudData.Target target() {
+            return new HudData.Target("Vexed", 13.5f, 20f, 4f, 3.2f, true);
+        }
+
+        @Override
+        public HudData.Server server() {
+            return new HudData.Server("play.vibecode.gg", 128);
         }
 
         @Override

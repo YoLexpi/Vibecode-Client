@@ -50,6 +50,26 @@ public interface HudData {
     /** Active status effects; the HUD decides the row order. */
     List<Effect> effects();
 
+    /** The entity the player is aiming at, or null when nothing is targeted. */
+    default Target target() {
+        return null;
+    }
+
+    /** Where the player is connected and how many players are online. */
+    default Server server() {
+        return new Server("", 0);
+    }
+
+    /**
+     * One aimed-at entity. Health and absorption are in health points (hearts
+     * times two), so the HUD can show both the bar and the exact number.
+     */
+    record Target(String name, float health, float maxHealth, float absorption, float distance, boolean player) {
+    }
+
+    record Server(String address, int players) {
+    }
+
     /**
      * One active status effect. The amplifier is 0-based (so 1 renders as II)
      * and seconds is negative when the effect never runs out.

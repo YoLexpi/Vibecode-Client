@@ -20,11 +20,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** In-game overlay: watermark and information pills plus keystrokes and armour. */
+/**
+ * In-game overlay: watermark and information pills, the compass strip, the
+ * module list, target readout, keystrokes and armour.
+ */
 public final class Hud {
     private static final float PAD = 6f;
     private static final float GAP = 3f;
     private static final float PILL_H = 17f;
+    private static final String[] CARDINALS = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
 
     /** Bounds of every element drawn on the last frame, for the layout editor. */
     private static final Map<String, float[]> BOUNDS = new LinkedHashMap<>();
@@ -58,6 +62,12 @@ public final class Hud {
                 colY = at[1] + h + GAP;
             }
         }
+        if (on("compassbar")) {
+            compassBar(c, screenW, screenH, data);
+        }
+        if (on("targethud")) {
+            targetHud(c, screenW, screenH, data);
+        }
         if (on("fps")) {
             Seg[] segs = {new Seg(String.valueOf(data.fps()), 7.6f, true, Theme.TEXT),
                     new Seg(" FPS", 6.2f, false, Theme.TEXT_MUTED)};
@@ -72,8 +82,12 @@ public final class Hud {
             colY = stack(c, "coordinates", colX, colY, screenW, screenH, data);
         }
         if (on("facing")) {
-            Seg[] segs = {new Seg(facing(data.yaw()), 7.4f, true, Theme.TEXT),
-                    new Seg(" FACING", 6.2f, false, Theme.TEXT_MUTED)};
+            Seg[] segs = bool("facing", "degrees", true)
+                    ? new Seg[]{new Seg(facing(data.yaw()), 7.4f, true, Theme.TEXT),
+                            new Seg(" " + Math.round(heading(data.yaw())) + "\u00b0", 6.2f, false, Theme.TEXT_MUTED),
+                            new Seg("  FACING", 6.2f, false, Theme.TEXT_MUTED)}
+                    : new Seg[]{new Seg(facing(data.yaw()), 7.4f, true, Theme.TEXT),
+                            new Seg("  FACING", 6.2f, false, Theme.TEXT_MUTED)};
             colY = stack(c, "facing", colX, colY, screenW, screenH, Icons.COMPASS, Theme.GREEN, segs);
         }
         if (on("cps")) {
@@ -93,12 +107,25 @@ public final class Hud {
                     new Seg(" TIME", 6.2f, false, Theme.TEXT_MUTED)};
             colY = stack(c, "clock", colX, colY, screenW, screenH, Icons.CLOCK, Theme.YELLOW, segs);
         }
+        if (on("serverinfo")) {
+            HudData.Server server = data.server();
+            String address = c.fit(server.address().isBlank() ? "Multiplayer" : server.address(),
+                    118f, 7.2f, true);
+            Seg[] segs = bool("serverinfo", "players", true)
+                    ? new Seg[]{new Seg(address, 7.2f, true, Theme.TEXT),
+                            new Seg("  " + server.players() + " ONLINE", 6.2f, false, Theme.TEXT_MUTED)}
+                    : new Seg[]{new Seg(address, 7.2f, true, Theme.TEXT)};
+            colY = stack(c, "serverinfo", colX, colY, screenW, screenH, Icons.CUBE, Theme.ACCENT2, segs);
+        }
         if (on("potionstatus")) {
             potions(c, colX, colY, screenW, screenH, data);
         }
 
         if (on("armor")) {
             armor(c, screenW, screenH, data);
+        }
+        if (on("modulelist")) {
+            moduleList(c, screenW, screenH);
         }
         if (on("keystrokes")) {
             keystrokes(c, screenW, screenH, data);
@@ -147,6 +174,12 @@ public final class Hud {
             index += 8;
         }
         return names[index];
+    }
+
+    /** Compass heading in degrees, 0..359, from a Minecraft yaw. */
+    private static float heading(float yaw) {
+        float degrees = yaw % 360f;
+        return degrees < 0f ? degrees + 360f : degrees;
     }
 
     /** 0 = dawn, so the day starts at 06:00 like vanilla. */
@@ -198,7 +231,7 @@ public final class Hud {
     // ---- elements ---------------------------------------------------------
 
     private float watermarkWidth(Canvas c) {
-        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.8", 6.2f, false) + 9;
+        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.9", 6.2f, false) + 9;
     }
 
     private float watermark(Canvas c, float x, float y) {
@@ -212,7 +245,7 @@ public final class Hud {
         c.text("V", x + 8 + (12 - c.textWidth("V", 8f, true)) / 2f, y + 4 + (12 - c.textHeight(8f)) / 2f - 0.5f,
                 8f, true, 0xFFFFFFFF);
         c.text("VIBECODE", x + 26, y + (h - c.textHeight(8.4f)) / 2f, 8.4f, true, Theme.TEXT);
-        c.text("1.8", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
+        c.text("1.9", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
         return h;
     }
 
@@ -271,6 +304,171 @@ public final class Hud {
         pen += c.textWidth(label, 6.2f, false) + 2;
         c.text(value, pen, y, 7.2f, true, Theme.TEXT);
         return pen + c.textWidth(value, 7.2f, true) + 7;
+    }
+
+    /**
+     * A strip of tick marks and cardinal letters that scrolls with the player's
+     * heading, with the exact degree number in a chip on the left.
+     */
+    private void compassBar(Canvas c, int screenW, int screenH, HudData data) {
+        boolean readout = bool("compassbar", "degrees", true);
+        float w = readout ? 238f : 210f;
+        float h = 26f;
+        // inset from the top so the HUD editor toolbar never covers the strip
+        float[] at = place("compassbar", Math.round(screenW / 2f - w / 2f), PAD + 30f, w, h, screenW, screenH);
+        float x = at[0];
+        float y = at[1];
+        c.roundRect(x, y, w, h, 6f, Appearance.tint(0xC60B0D12));
+        c.roundRect(x, y, w, h, 6f, Appearance.tint(0x2A232936));
+        c.roundRect(x + 1, y + 1, w - 2, h - 2, 5.5f, Appearance.tint(0xC60B0D12));
+
+        float stripX = x + 8f;
+        float stripW = w - 16f;
+        if (readout) {
+            String value = Math.round(heading(data.yaw())) + "\u00b0";
+            float valueW = c.textWidth(value, 7f, true);
+            float chipW = valueW + 12f;
+            c.roundRect(x + 6f, y + 5f, chipW, h - 10f, 4.5f, Appearance.tint(Theme.ACCENT_SOFT));
+            c.text(value, x + 6f + (chipW - valueW) / 2f,
+                    y + 5f + (h - 10f - c.textHeight(7f)) / 2f, 7f, true, Theme.ACCENT);
+            stripX = x + 6f + chipW + 7f;
+            stripW = x + w - 7f - stripX;
+        }
+        float center = stripX + stripW / 2f;
+        float pxPerDegree = stripW / 180f;
+        c.pushClip(stripX, y + 2f, stripW, h - 4f);
+        for (int bearing = 0; bearing < 360; bearing += 15) {
+            float delta = angleDelta(bearing, data.yaw());
+            float px = center + delta * pxPerDegree;
+            if (px < stripX + 1.5f || px > stripX + stripW - 2.5f) {
+                continue;
+            }
+            boolean major = bearing % 45 == 0;
+            c.rect(px, y + (major ? 13f : 16f), 1f, major ? 5f : 2.5f,
+                    Appearance.tint(major ? 0x66FFFFFF : 0x2EFFFFFF));
+            if (major) {
+                boolean main = bearing % 90 == 0;
+                c.textCentered(CARDINALS[bearing / 45], px, y + 4.5f, main ? 6.4f : 5.8f, main,
+                        Appearance.tint(main ? Theme.TEXT : Theme.TEXT_MUTED));
+            }
+        }
+        // centre marker plus a needle through the tick band, so the label above
+        // stays readable while the heading still reads at a glance
+        c.roundRect(center - 3.2f, y + 1.8f, 6.4f, 2.2f, 1.1f, Appearance.tint(Theme.ACCENT));
+        c.roundRect(center - 0.75f, y + 11f, 1.5f, h - 14f, 0.75f, Appearance.tint(Theme.ACCENT));
+        c.popClip();
+        record("compassbar", x, y, w, h);
+    }
+
+    /** Health card for the entity under the crosshair. */
+    private void targetHud(Canvas c, int screenW, int screenH, HudData data) {
+        HudData.Target target = data.target();
+        if (target == null) {
+            if (!HudEditor.isActive()) {
+                return;
+            }
+            // the editor needs a sample, otherwise the element could not be placed
+            target = new HudData.Target("Target Dummy", 13.5f, 20f, 4f, 3.2f, true);
+        }
+        float w = 174f;
+        float h = 38f;
+        float[] at = place("targethud", Math.round(screenW / 2f - w / 2f), 68f, w, h, screenW, screenH);
+        float x = at[0];
+        float y = at[1];
+        c.roundRect(x, y, w, h, 7f, Appearance.tint(0xC60B0D12));
+        c.roundRect(x, y, w, h, 7f, Appearance.tint(0x2A232936));
+        c.roundRect(x + 1, y + 1, w - 2, h - 2, 6.5f, Appearance.tint(0xC60B0D12));
+        c.roundRect(x + 5f, y + 6f, 2.6f, h - 12f, 1.3f, Appearance.tint(Theme.ACCENT));
+
+        float fraction = Math.max(0f, Math.min(1f, target.health() / target.maxHealth()));
+        int healthColor = fraction > 0.6f ? Theme.GREEN : fraction > 0.3f ? Theme.YELLOW : Theme.RED;
+        String hp = String.format(Locale.ROOT, "%.1f HP", target.health());
+        float hpW = c.textWidth(hp, 7f, true);
+        c.text(c.fit(target.name(), w - 24f - hpW - 8f, 8f, true), x + 12f, y + 6f, 8f, true,
+                target.player() ? Theme.ACCENT : Theme.TEXT);
+        c.textRight(hp, x + w - 10f, y + 6.5f, 7f, true, healthColor);
+
+        float barX = x + 12f;
+        float barY = y + 24f;
+        float barH = 5f;
+        String distance = String.format(Locale.ROOT, "%.1f m", target.distance());
+        float barW = w - 22f - c.textWidth(distance, 6.2f, false) - 6f;
+        c.roundRect(barX, barY, barW, barH, barH / 2f, Appearance.tint(0xFF272C36));
+        float fill = barW * fraction;
+        if (fill > 0.5f) {
+            c.roundRectGradient(barX, barY, fill, barH, barH / 2f, healthColor,
+                    Theme.lerp(healthColor, 0xFFFFFFFF, 0.28f));
+        }
+        if (target.absorption() > 0.01f) {
+            float extra = Math.min(1f - fraction, target.absorption() / Math.max(1f, target.maxHealth()));
+            float extraW = barW * extra;
+            if (extraW > 1f) {
+                c.roundRect(barX + fill, barY, extraW, barH, barH / 2f, Appearance.tint(Theme.YELLOW));
+            }
+        }
+        c.textRight(distance, x + w - 10f, y + 21f, 6.2f, false, Theme.TEXT_MUTED);
+        record("targethud", x, y, w, h);
+    }
+
+    /** Array-style list of the enabled modules, right aligned. */
+    private void moduleList(Canvas c, int screenW, int screenH) {
+        boolean includeHud = bool("modulelist", "hud", false);
+        boolean byWidth = mode("modulelist", "sort", "Width").equals("Width");
+        List<ListRow> rows = new ArrayList<>();
+        for (Module module : ModuleManager.all()) {
+            if (!module.isEnabled() || module.id().equals("modulelist")) {
+                continue;
+            }
+            if (module.category() == Category.HUD && !includeHud) {
+                continue;
+            }
+            rows.add(new ListRow(module.name(), c.textWidth(module.name(), 7f, true) + 18f,
+                    module.category() == Category.HUD));
+        }
+        if (rows.isEmpty()) {
+            return;
+        }
+        if (byWidth) {
+            rows.sort(Comparator.comparingDouble(ListRow::width).reversed().thenComparing(ListRow::name));
+        } else {
+            rows.sort(Comparator.comparing(ListRow::name));
+        }
+        float width = 0f;
+        for (ListRow row : rows) {
+            width = Math.max(width, row.width());
+        }
+        float rowH = 13f;
+        float gap = 1.5f;
+        float height = rows.size() * (rowH + gap) - gap;
+        float[] at = place("modulelist", screenW - PAD - width, PAD, width, height, screenW, screenH);
+        float right = at[0] + width;
+        float y = at[1];
+        for (ListRow row : rows) {
+            float x = right - row.width();
+            c.roundRect(x, y, row.width(), rowH, 3.5f, Appearance.tint(0x9E0B0D12));
+            c.roundRect(x, y, row.width(), rowH, 3.5f, Appearance.tint(0x1EFFFFFF));
+            c.roundRect(right - 3f, y + 2.2f, 1.6f, rowH - 4.4f, 0.8f,
+                    Appearance.tint(row.hud() ? Theme.ACCENT2 : Theme.ACCENT));
+            c.textRight(row.name(), right - 7f, y + (rowH - c.textHeight(6.8f)) / 2f, 6.8f, true,
+                    Appearance.tint(Theme.TEXT));
+            y += rowH + gap;
+        }
+        record("modulelist", at[0], at[1], width, height);
+    }
+
+    private record ListRow(String name, float width, boolean hud) {
+    }
+
+    /** Shortest signed angle from one bearing to another, in -180..180. */
+    private static float angleDelta(float bearing, float yaw) {
+        float delta = (bearing - yaw) % 360f;
+        if (delta > 180f) {
+            delta -= 360f;
+        }
+        if (delta < -180f) {
+            delta += 360f;
+        }
+        return delta;
     }
 
     private void keystrokes(Canvas c, int screenW, int screenH, HudData data) {
@@ -434,7 +632,23 @@ public final class Hud {
                 .thenComparingInt(effect -> effect.seconds() < 0 ? Integer.MAX_VALUE : effect.seconds())
                 .thenComparing(HudData.Effect::name));
         int shown = Math.min(6, effects.size());
+        float rowH = 12.5f;
+        // at a large HUD scale the column can run out of room: drop the least
+        // urgent rows instead of letting the card collide with the pills above
+        float available = screenH - colY - 4f;
+        while (shown > 2 && 5f + shown * rowH + (effects.size() > shown ? 10f : 0f) + 3f > available) {
+            shown--;
+        }
         long now = System.currentTimeMillis();
+        boolean alert = bool("potionstatus", "alert", true);
+        boolean urgent = false;
+        for (int i = 0; i < shown; i++) {
+            int seconds = effects.get(i).seconds();
+            if (seconds >= 0 && seconds <= 5) {
+                urgent = true;
+                break;
+            }
+        }
         float needed = 0;
         for (int i = 0; i < shown; i++) {
             HudData.Effect effect = effects.get(i);
@@ -443,10 +657,15 @@ public final class Hud {
                     + c.textWidth(effectTime(effect), 6.2f, expiring) + 30f);
         }
         float w = Math.max(108f, needed);
-        float rowH = 12.5f;
         float overflow = effects.size() > shown ? 10f : 0f;
         float h = 5f + shown * rowH + overflow + 3f;
         float[] at = place("potionstatus", colX, colY, w, h, screenW, screenH);
+        if (alert && urgent) {
+            // a soft red halo around the whole card, pulsing with the timer
+            float pulse = (float) (0.5 + 0.5 * Math.sin(now / 130.0));
+            c.roundRect(at[0] - 1.5f, at[1] - 1.5f, w + 3f, h + 3f, 6f,
+                    Appearance.tint(Theme.scaleAlpha(0xFFE5484D, 0.18f + 0.5f * pulse)));
+        }
         c.roundRect(at[0], at[1], w, h, 5f, Appearance.tint(0xC60B0D12));
         c.roundRect(at[0], at[1], w, h, 5f, Appearance.tint(0x2A232936));
         c.roundRect(at[0] + 1, at[1] + 1, w - 2, h - 2, 4.5f, Appearance.tint(0xC60B0D12));
