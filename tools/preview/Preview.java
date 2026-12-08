@@ -57,6 +57,7 @@ public final class Preview {
         renderClickGui(out, "clickgui-starred.png", 1280, 720, Category.VISUAL, null, 400, 300, true);
         renderHud(out, "hud.png");
         renderHudEditor(out, "hud-editor.png");
+        renderAppearance(out, "clickgui-appearance.png");
     }
 
     static void register() {
@@ -179,6 +180,36 @@ public final class Preview {
         g.dispose();
         ImageIO.write(image, "png", new File(out, name));
         System.out.println("wrote " + name);
+    }
+
+    /** Appearance page shown with the Rose accent so the recolour is obvious. */
+    static void renderAppearance(File out, String name) throws Exception {
+        int w = 1280;
+        int h = 720;
+        Theme.setPalette(4);
+        BufferedImage scratch = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D sg = scratch.createGraphics();
+        sg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        AwtCanvas warmup = new AwtCanvas(sg, 2f);
+        ClickGui gui = new ClickGui();
+        gui.open();
+        gui.openAppearance();
+        for (int i = 0; i < 24; i++) {
+            gui.render(warmup, w / 2, h / 2, 500, 250, 0.05f);
+        }
+        sg.dispose();
+
+        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        paintGameBackdrop(g, w, h);
+        gui.render(new AwtCanvas(g, 2f), w / 2, h / 2, 500, 250, 0f);
+        g.dispose();
+        ImageIO.write(image, "png", new File(out, name));
+        System.out.println("wrote " + name);
+        Theme.setPalette(0);
     }
 
     static void renderHudEditor(File out, String name) throws Exception {

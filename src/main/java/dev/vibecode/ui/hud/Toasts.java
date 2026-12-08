@@ -1,6 +1,7 @@
 package dev.vibecode.ui.hud;
 
 import dev.vibecode.core.Icons;
+import dev.vibecode.ui.Appearance;
 import dev.vibecode.ui.Canvas;
 import dev.vibecode.ui.Theme;
 
@@ -36,6 +37,10 @@ public final class Toasts {
     }
 
     public static void render(Canvas c, int screenW, int screenH) {
+        if (!Appearance.toasts()) {
+            LIST.clear();
+            return;
+        }
         if (LIST.isEmpty()) {
             return;
         }

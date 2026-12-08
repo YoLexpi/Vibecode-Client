@@ -19,6 +19,7 @@ import dev.vibecode.modules.ToggleSprint;
 import dev.vibecode.modules.Zoom;
 import dev.vibecode.render.GameHudData;
 import dev.vibecode.render.McCanvas;
+import dev.vibecode.ui.Appearance;
 import dev.vibecode.ui.ClickGui;
 import dev.vibecode.ui.UiFont;
 import dev.vibecode.ui.hud.Hud;
@@ -42,7 +43,7 @@ import java.util.Map;
 
 public final class Vibecode implements ClientModInitializer {
     public static final String NAME = "Vibecode";
-    public static final String VERSION = "1.1.0";
+    public static final String VERSION = "1.2.0";
     public static final Logger LOGGER = LoggerFactory.getLogger(NAME);
 
     private static final ClickGui GUI = new ClickGui();
@@ -67,6 +68,7 @@ public final class Vibecode implements ClientModInitializer {
         ModuleManager.setSaveHook(Config::markDirty);
         ModuleManager.setToggleHook(Toasts::push);
         HudLayout.setChangeHook(Config::markDirty);
+        Appearance.setChangeHook(Config::markDirty);
         boolean firstRun = !Config.exists();
         Config.load();
         if (firstRun) {

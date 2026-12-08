@@ -44,6 +44,7 @@ public final class ClickGui {
     private float scroll;
     private boolean hudEditor;
     private boolean starredOnly;
+    private boolean appearance;
 
     private String tipTitle;
     private String tipBody;
@@ -55,6 +56,9 @@ public final class ClickGui {
     private NumberSetting dragging;
     private float dragX;
     private float dragW;
+    private boolean draggingOpacity;
+    private float opacityX;
+    private float opacityW;
     private Module listeningModule;
     private Setting listeningSetting;
 
@@ -84,6 +88,7 @@ public final class ClickGui {
         search = "";
         searchFocused = false;
         scroll = 0;
+        appearance = false;
         setHudEditor(false);
     }
 
@@ -106,6 +111,7 @@ public final class ClickGui {
         if (value) {
             settingsModule = null;
             searchFocused = false;
+            appearance = false;
         }
     }
 
@@ -129,7 +135,9 @@ public final class ClickGui {
             return true;
         }
         if (keyCode == 256) {
-            if (settingsModule != null) {
+            if (appearance) {
+                appearance = false;
+            } else if (settingsModule != null) {
                 settingsModule = null;
             } else if (searchFocused) {
                 searchFocused = false;
@@ -166,6 +174,7 @@ public final class ClickGui {
         this.category = next;
         this.settingsModule = null;
         this.starredOnly = false;
+        this.appearance = false;
         if (next != Category.HUD) {
             setHudEditor(false);
         }
@@ -197,7 +206,16 @@ public final class ClickGui {
         Module module = ModuleManager.get(moduleId);
         if (module != null) {
             this.settingsModule = module;
+            this.appearance = false;
         }
+    }
+
+    /** Opens the accent / HUD appearance page. */
+    public void openAppearance() {
+        this.appearance = true;
+        this.settingsModule = null;
+        this.searchFocused = false;
+        this.scroll = 0;
     }
 
     public void mouseScrolled(double amount) {
@@ -209,6 +227,11 @@ public final class ClickGui {
             HudEditor.mouseDragged(mouseX, mouseY, Math.round(viewW), Math.round(viewH));
             return;
         }
+        if (draggingOpacity) {
+            Appearance.setHudOpacity(Appearance.MIN_OPACITY + (1f - Appearance.MIN_OPACITY)
+                    * clamp01((float) ((mouseX - opacityX) / opacityW)));
+            return;
+        }
         if (dragging != null) {
             dragging.setFraction((float) ((mouseX - dragX) / dragW));
         }
@@ -216,6 +239,7 @@ public final class ClickGui {
 
     public void mouseReleased() {
         dragging = null;
+        draggingOpacity = false;
         HudEditor.mouseReleased();
     }
 
@@ -269,6 +293,9 @@ public final class ClickGui {
     }
 
     private float desiredHeight() {
+        if (appearance) {
+            return 228f;
+        }
         if (settingsModule != null) {
             float h = 56f;
             List<Setting> settings = settingsModule.settings();
@@ -460,6 +487,10 @@ public final class ClickGui {
 
     private void renderContent(Canvas c, float px, float py, double mx, double my, float anim, float dt) {
         float cx = px + CONTENT_X;
+        if (appearance) {
+            renderAppearance(c, cx, py, mx, my, anim, dt);
+            return;
+        }
         if (settingsModule != null) {
             renderSettings(c, cx, py, mx, my, anim, dt);
             return;
@@ -468,13 +499,16 @@ public final class ClickGui {
         List<Module> modules = visibleModules();
         boolean searching = !search.isEmpty() || searchFocused;
         String title = searching ? "Search" : starredOnly ? "Starred" : category.label;
-        c.text(title, cx, py + 15, 12f, true, Theme.scaleAlpha(Theme.TEXT, anim));
+        // keep the heading clear of the header buttons, however long the label is
+        float headW = CONTENT_W - 250f;
+        c.text(c.fit(title, headW, 12f, true), cx, py + 15, 12f, true, Theme.scaleAlpha(Theme.TEXT, anim));
         String subtitle = modules.size() + (modules.size() == 1 ? " module" : " modules");
         if (!searching) {
             long on = modules.stream().filter(Module::isEnabled).count();
             subtitle += "   \u00b7   " + on + " enabled";
         }
-        c.text(subtitle, cx, py + 30, 6.4f, false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        c.text(c.fit(subtitle, headW, 6.4f, false), cx, py + 30, 6.4f, false,
+                Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
 
         searchX = px + PANEL_W - 16 - 132 - 26;
         searchY = py + 13;
@@ -510,8 +544,14 @@ public final class ClickGui {
             tooltip(starredOnly ? "Showing starred" : "Show starred only",
                     "Star a module from its settings page", "Right-click any card to open settings");
         }
+        float paletteX = starX - 6f - iconBtn;
+        headerButton(c, paletteX, searchY, iconBtn, Icons.LAYERS, false, "appearance", mx, my, anim, dt,
+                () -> appearance = true);
+        if (inside(mx, my, paletteX, searchY, iconBtn, iconBtn)) {
+            tooltip("Appearance", "Accent theme, HUD opacity, notifications", "Saved automatically");
+        }
         if (category == Category.HUD) {
-            float dragX = starX - 6f - iconBtn;
+            float dragX = paletteX - 6f - iconBtn;
             headerButton(c, dragX, searchY, iconBtn, Icons.DRAG, hudEditor, "hudedit", mx, my, anim, dt,
                     () -> setHudEditor(!hudEditor));
             if (inside(mx, my, dragX, searchY, iconBtn, iconBtn)) {
@@ -628,6 +668,102 @@ public final class ClickGui {
         } else if (module.hasSettings() && inside(mx, my, toggleX - 16, y + 11, 14, 14)) {
             tooltip("Settings", module.name() + " options", "Opens the settings page");
         }
+    }
+
+    /** Accent picker plus the few client-wide look-and-feel options. */
+    private void renderAppearance(Canvas c, float cx, float cy, double mx, double my, float anim, float dt) {
+        float backX = cx;
+        float backY = cy + 13;
+        float bh = animate("appback", inside(mx, my, backX, backY, 22, 22), dt);
+        c.roundRect(backX, backY, 22, 22, 8f,
+                Theme.scaleAlpha(Theme.lerp(Theme.INPUT, Theme.CARD_HOVER, bh), anim));
+        c.icon(Icons.CHEVRON_LEFT, backX + 6f, backY + 5.5f, 11f,
+                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, bh), anim));
+        hits.add(new Hit(backX, backY, 22, 22, null, () -> appearance = false));
+
+        c.icon(Icons.LAYERS, backX + 32, backY + 3, 15f, Theme.scaleAlpha(Theme.ACCENT, anim));
+        c.text("Appearance", backX + 53, cy + 10, 11.5f, true, Theme.scaleAlpha(Theme.TEXT, anim));
+        c.text("Accent theme, HUD opacity and notifications", backX + 53, cy + 25, 6.4f, false,
+                Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+
+        float labelY = cy + 50;
+        c.text("Accent theme", cx, labelY, 7.2f, true, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+        c.textRight(Theme.paletteName(Theme.paletteIndex()), cx + CONTENT_W, labelY + 0.8f, 6.6f, false,
+                Theme.scaleAlpha(Theme.ACCENT, anim));
+
+        float gap = 7f;
+        float sw = (CONTENT_W - gap * 5f) / 6f;
+        float sh = 30f;
+        float sy = labelY + 12f;
+        for (int i = 0; i < Theme.paletteCount(); i++) {
+            float sx = cx + i * (sw + gap);
+            boolean selected = Theme.paletteIndex() == i;
+            float hov = animate("pal:" + i, inside(mx, my, sx, sy, sw, sh), dt);
+            if (selected) {
+                c.roundRect(sx - 1.6f, sy - 1.6f, sw + 3.2f, sh + 3.2f, 10.5f,
+                        Theme.scaleAlpha(Theme.ACCENT, anim));
+            }
+            c.roundRectGradient(sx, sy, sw, sh, 9f, Theme.scaleAlpha(Theme.paletteTop(i), anim),
+                    Theme.scaleAlpha(Theme.paletteBottom(i), anim));
+            if (hov > 0.02f) {
+                c.roundRect(sx, sy, sw, sh, 9f, Theme.scaleAlpha(0xFFFFFFFF, 0.10f * hov * anim));
+            }
+            if (selected) {
+                c.icon(Icons.CHECK, sx + sw / 2f - 5f, sy + sh / 2f - 5f, 10f,
+                        Theme.scaleAlpha(0xFFFFFFFF, anim));
+            }
+            int index = i;
+            hits.add(new Hit(sx, sy, sw, sh, null, () -> {
+                Theme.setPalette(index);
+                ModuleManager.saveSoon();
+            }));
+            if (hov > 0.4f) {
+                tooltip(Theme.paletteName(i), selected ? "Current accent theme" : "Click to apply this theme",
+                        "Recolours the menu, HUD and toasts");
+            }
+        }
+
+        float rowY = sy + sh + 15f;
+        Draw.divider(c, cx, rowY, CONTENT_W, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
+        rowY += 9f;
+
+        boolean sliderHover = inside(mx, my, cx, rowY, CONTENT_W, 30);
+        c.text("HUD background", cx, rowY + 2, 7.6f, true, Theme.scaleAlpha(Theme.TEXT, anim));
+        c.textRight(Math.round(Appearance.hudOpacity() * 100f) + "%", cx + CONTENT_W, rowY + 2.6f, 7f, false,
+                Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+        float trackX = cx + 3f;
+        float trackW = CONTENT_W - 6f;
+        float fraction = (Appearance.hudOpacity() - Appearance.MIN_OPACITY)
+                / (1f - Appearance.MIN_OPACITY);
+        Draw.slider(c, trackX, rowY + 18f, trackW, 3f, fraction, sliderHover || draggingOpacity);
+        hits.add(new Hit(trackX - 4, rowY + 5, CONTENT_W + 8, 26, mx0 -> {
+            draggingOpacity = true;
+            opacityX = trackX;
+            opacityW = trackW;
+            Appearance.setHudOpacity(Appearance.MIN_OPACITY + (1f - Appearance.MIN_OPACITY)
+                    * clamp01((mx0 - trackX) / trackW));
+        }, null));
+        if (sliderHover && !draggingOpacity) {
+            tooltip("HUD background", "How solid every HUD chip looks", "Lower it to keep the world visible");
+        }
+
+        rowY += 30f;
+        Draw.divider(c, cx, rowY, CONTENT_W, Theme.scaleAlpha(0xFF14181F, anim));
+        c.text("Toggle notifications", cx + 1, rowY + (27 - c.textHeight(7.6f)) / 2f, 7.6f, false,
+                Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+        Draw.toggle(c, cx + CONTENT_W - 24, rowY + (27 - 13) / 2f, 24, 13,
+                animate("apptoasts", Appearance.toasts(), dt));
+        hits.add(new Hit(cx, rowY, CONTENT_W, 27, null, () -> Appearance.setToasts(!Appearance.toasts())));
+        if (inside(mx, my, cx, rowY, CONTENT_W, 27)) {
+            tooltip("Toggle notifications", "Slide-in cards when a module changes", null);
+        }
+
+        float footerY = cy + panelH - 28;
+        Draw.divider(c, cx, footerY - 5, CONTENT_W, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
+        c.text("Themes apply instantly", cx, footerY + (20 - c.textHeight(6.4f)) / 2f, 6.4f, false,
+                Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        c.textRight("Saved to config", cx + CONTENT_W, footerY + (20 - c.textHeight(6.4f)) / 2f, 6.4f, false,
+                Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
     }
 
     private void renderSettings(Canvas c, float cx, float cy, double mx, double my, float anim, float dt) {
@@ -823,5 +959,9 @@ public final class ClickGui {
     private static float ease(float t) {
         float inv = 1f - Math.max(0f, Math.min(1f, t));
         return 1f - inv * inv * inv;
+    }
+
+    private static float clamp01(float value) {
+        return Math.max(0f, Math.min(1f, value));
     }
 }

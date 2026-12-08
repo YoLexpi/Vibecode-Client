@@ -3,6 +3,8 @@ package dev.vibecode;
 import dev.vibecode.core.Module;
 import dev.vibecode.core.ModuleManager;
 import dev.vibecode.core.Setting;
+import dev.vibecode.ui.Appearance;
+import dev.vibecode.ui.Theme;
 import dev.vibecode.ui.hud.HudLayout;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -41,6 +43,8 @@ public final class Config {
             }
         }
         properties.setProperty("ui.category", Vibecode.gui().categoryName());
+        properties.setProperty("ui.accent", Integer.toString(Theme.paletteIndex()));
+        Appearance.save(properties);
         HudLayout.save(properties);
         try {
             Files.createDirectories(PATH.getParent());
@@ -87,6 +91,11 @@ public final class Config {
             }
         }
         HudLayout.load(properties);
+        Appearance.load(properties);
+        try {
+            Theme.setPalette(Integer.parseInt(properties.getProperty("ui.accent", "0").trim()));
+        } catch (NumberFormatException ignored) {
+        }
         Vibecode.gui().restoreCategory(properties.getProperty("ui.category", "VISUAL"));
     }
 

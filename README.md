@@ -26,6 +26,10 @@ fight — plus the quality-of-life modules you actually use.
 | --- | --- |
 | ![HUD editor](docs/preview/hud-editor.png) | ![Starred](docs/preview/clickgui-starred.png) |
 
+| Appearance — six accent themes, HUD opacity |
+| --- |
+| ![Appearance](docs/preview/clickgui-appearance.png) |
+
 ---
 
 ## Why Vibecode
@@ -40,6 +44,8 @@ fight — plus the quality-of-life modules you actually use.
   positions are saved as screen fractions, and a single click resets the layout.
 - **Star what you use.** Tap the star on a module's settings page and it jumps to the top of its
   category and into the **Starred** view, one click from the header.
+- **Make it yours.** Six accent themes recolour the whole client at once — menu, HUD, toggles and
+  toasts. The same page sets how solid the HUD chips are and whether toggles show a notification.
 - **Feedback, not noise.** Toggling a module slides in a small card bottom-right; hovering a clipped
   label or a control explains it in a tooltip instead of overlapping the next card.
 - **Lightweight.** Client side only, no background services, no config server, ~250 KB of jar.
@@ -83,7 +89,9 @@ All keybinds can be changed in the menu (module → settings → Keybind) or in 
 
 Everything is stored in `.minecraft/config/vibecode.properties` as plain text, so profiles are easy to
 copy, share or version. HUD positions live in the same file as `hud.<element>.x` / `hud.<element>.y`
-fractions of the screen, so a dragged layout survives GUI-scale and window-size changes.
+fractions of the screen, so a dragged layout survives GUI-scale and window-size changes. The accent
+theme is `ui.accent` (index into the palette list), HUD opacity is `ui.hudOpacity` and the toggle
+notifications switch is `ui.toasts`.
 
 ## Build from source
 

@@ -7,6 +7,7 @@ import dev.vibecode.core.Module;
 import dev.vibecode.core.ModuleManager;
 import dev.vibecode.core.NumberSetting;
 import dev.vibecode.core.Setting;
+import dev.vibecode.ui.Appearance;
 import dev.vibecode.ui.Canvas;
 import dev.vibecode.ui.Theme;
 
@@ -181,21 +182,21 @@ public final class Hud {
     // ---- elements ---------------------------------------------------------
 
     private float watermarkWidth(Canvas c) {
-        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.1", 6.2f, false) + 9;
+        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.2", 6.2f, false) + 9;
     }
 
     private float watermark(Canvas c, float x, float y) {
         float h = 20f;
         float textW = c.textWidth("VIBECODE", 8.4f, true);
         float w = watermarkWidth(c);
-        c.roundRect(x, y, w, h, 6f, 0xC60B0D12);
-        c.roundRect(x, y, w, h, 6f, 0x33232936);
-        c.roundRect(x + 1, y + 1, w - 2, h - 2, 5.5f, 0xC60B0D12);
+        c.roundRect(x, y, w, h, 6f, Appearance.tint(0xC60B0D12));
+        c.roundRect(x, y, w, h, 6f, Appearance.tint(0x33232936));
+        c.roundRect(x + 1, y + 1, w - 2, h - 2, 5.5f, Appearance.tint(0xC60B0D12));
         c.roundRectGradient(x + 8, y + 4, 12, 12, 4f, Theme.GRAD_TOP, Theme.GRAD_BOTTOM);
         c.text("V", x + 8 + (12 - c.textWidth("V", 8f, true)) / 2f, y + 4 + (12 - c.textHeight(8f)) / 2f - 0.5f,
                 8f, true, 0xFFFFFFFF);
         c.text("VIBECODE", x + 26, y + (h - c.textHeight(8.4f)) / 2f, 8.4f, true, Theme.TEXT);
-        c.text("1.1", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
+        c.text("1.2", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
         return h;
     }
 
@@ -209,9 +210,9 @@ public final class Hud {
 
     private float pill(Canvas c, float x, float y, char icon, int iconColor, Seg... segments) {
         float w = pillWidth(c, segments);
-        c.roundRect(x, y, w, PILL_H, 5f, 0xC60B0D12);
-        c.roundRect(x, y, w, PILL_H, 5f, 0x2A232936);
-        c.roundRect(x + 1, y + 1, w - 2, PILL_H - 2, 4.5f, 0xC60B0D12);
+        c.roundRect(x, y, w, PILL_H, 5f, Appearance.tint(0xC60B0D12));
+        c.roundRect(x, y, w, PILL_H, 5f, Appearance.tint(0x2A232936));
+        c.roundRect(x + 1, y + 1, w - 2, PILL_H - 2, 4.5f, Appearance.tint(0xC60B0D12));
         c.icon(icon, x + 8, y + (PILL_H - 8.5f) / 2f, 8.5f, iconColor);
         float pen = x + 22;
         for (Seg seg : segments) {
@@ -236,9 +237,9 @@ public final class Hud {
         String sy = String.valueOf((int) Math.floor(data.y()));
         String sz = String.valueOf((int) Math.floor(data.z()));
         float w = coordsWidth(c, data);
-        c.roundRect(x, y, w, PILL_H, 5f, 0xC60B0D12);
-        c.roundRect(x, y, w, PILL_H, 5f, 0x2A232936);
-        c.roundRect(x + 1, y + 1, w - 2, PILL_H - 2, 4.5f, 0xC60B0D12);
+        c.roundRect(x, y, w, PILL_H, 5f, Appearance.tint(0xC60B0D12));
+        c.roundRect(x, y, w, PILL_H, 5f, Appearance.tint(0x2A232936));
+        c.roundRect(x + 1, y + 1, w - 2, PILL_H - 2, 4.5f, Appearance.tint(0xC60B0D12));
         c.icon(Icons.MAP_PIN, x + 8, y + (PILL_H - 8.5f) / 2f, 8.5f, Theme.ACCENT2);
 
         float pen = x + 22;
@@ -277,12 +278,12 @@ public final class Hud {
     private void key(Canvas c, float x, float y, float w, String label, boolean down) {
         float h = 17f;
         if (down) {
-            c.roundRectGradient(x, y, w, h, 4.5f, Theme.GRAD_TOP, Theme.GRAD_BOTTOM);
+            c.roundRectGradient(x, y, w, h, 4.5f, Appearance.tint(Theme.GRAD_TOP), Appearance.tint(Theme.GRAD_BOTTOM));
             c.textCentered(label, x + w / 2f, y + (h - c.textHeight(6.8f)) / 2f, 6.8f, true, 0xFFFFFFFF);
         } else {
-            c.roundRect(x, y, w, h, 4.5f, 0xB80B0D12);
-            c.roundRect(x, y, w, h, 4.5f, 0x2A232936);
-            c.roundRect(x + 1, y + 1, w - 2, h - 2, 4f, 0xB80B0D12);
+            c.roundRect(x, y, w, h, 4.5f, Appearance.tint(0xB80B0D12));
+            c.roundRect(x, y, w, h, 4.5f, Appearance.tint(0x2A232936));
+            c.roundRect(x + 1, y + 1, w - 2, h - 2, 4f, Appearance.tint(0xB80B0D12));
             c.textCentered(label, x + w / 2f, y + (h - c.textHeight(6.8f)) / 2f, 6.8f, true, Theme.TEXT_DIM);
         }
     }
@@ -306,9 +307,9 @@ public final class Hud {
                 screenW, screenH);
         float x = at[0] + 3f;
         float y = at[1] + 3f;
-        c.roundRect(x - 3, y - 3, w + 6, slot + 6, 6f, 0xC60B0D12);
-        c.roundRect(x - 3, y - 3, w + 6, slot + 6, 6f, 0x2A232936);
-        c.roundRect(x - 2, y - 2, w + 4, slot + 4, 5.5f, 0xC60B0D12);
+        c.roundRect(x - 3, y - 3, w + 6, slot + 6, 6f, Appearance.tint(0xC60B0D12));
+        c.roundRect(x - 3, y - 3, w + 6, slot + 6, 6f, Appearance.tint(0x2A232936));
+        c.roundRect(x - 2, y - 2, w + 4, slot + 4, 5.5f, Appearance.tint(0xC60B0D12));
         for (int i = 0; i < gear.size(); i++) {
             float sx = x + i * (slot + gap);
             Object stack = gear.get(i);
