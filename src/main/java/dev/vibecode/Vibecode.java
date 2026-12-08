@@ -1,8 +1,10 @@
 package dev.vibecode;
 
+import dev.vibecode.core.BoolSetting;
 import dev.vibecode.core.Category;
 import dev.vibecode.core.HudModule;
 import dev.vibecode.core.Icons;
+import dev.vibecode.core.ModeSetting;
 import dev.vibecode.core.Module;
 import dev.vibecode.core.ModuleManager;
 import dev.vibecode.gui.VibecodeScreen;
@@ -44,7 +46,7 @@ import java.util.Map;
 
 public final class Vibecode implements ClientModInitializer {
     public static final String NAME = "Vibecode";
-    public static final String VERSION = "1.5.0";
+    public static final String VERSION = "1.6.0";
     public static final Logger LOGGER = LoggerFactory.getLogger(NAME);
 
     private static final ClickGui GUI = new ClickGui();
@@ -111,9 +113,17 @@ public final class Vibecode implements ClientModInitializer {
         register(new HudModule("ping", "Ping", "Server latency", Icons.WIFI), true);
         register(new HudModule("speed", "Speedometer", "Horizontal blocks per second", Icons.ARROW_UP_RIGHT), true);
         register(new HudModule("clock", "World Clock", "In-game time of day", Icons.CLOCK), false);
-        register(new HudModule("keystrokes", "Keystrokes", "Movement keys", Icons.KEYBOARD), true);
-        register(new HudModule("armor", "Armor Status", "Gear durability", Icons.SHIELD), true);
-        register(new HudModule("potionstatus", "Potion Status", "Active effects and timers", Icons.FLASK), true);
+        HudModule keystrokes = new HudModule("keystrokes", "Keystrokes", "Movement keys", Icons.KEYBOARD);
+        keystrokes.addSetting(new BoolSetting("mouse", "Mouse buttons", true));
+        register(keystrokes, true);
+
+        HudModule armor = new HudModule("armor", "Armor Status", "Gear durability", Icons.SHIELD);
+        armor.addSetting(new BoolSetting("percent", "Durability %", true));
+        register(armor, true);
+
+        HudModule potions = new HudModule("potionstatus", "Potion Status", "Active effects and timers", Icons.FLASK);
+        potions.addSetting(new ModeSetting("show", "Show", new String[]{"All", "Buffs", "Debuffs"}, 0));
+        register(potions, true);
 
         ModuleManager.register(Crosshair.INSTANCE);
 

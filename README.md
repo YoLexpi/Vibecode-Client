@@ -45,7 +45,9 @@ fight — plus the quality-of-life modules you actually use.
 - **No text overflow.** Every label is measured against its own box and truncated with an ellipsis,
   so module names and descriptions always stay inside their cards.
 - **A HUD you can move.** Open the HUD category, press the drag icon and drag any element. Edges snap,
-  positions are saved as screen fractions, and a single click resets the layout.
+  positions are saved as screen fractions, and a single click resets the layout. Elements carry their
+  own options too: keystrokes can show mouse CPS, armour prints durability percentages, and potion
+  status can list only buffs or only debuffs.
 - **Size it to your screen.** One slider scales the whole overlay from 80% to 145% — chips, text,
   spacing and toasts grow together, while every element keeps the position you gave it.
 - **Setups in one click.** Profiles save everything at once — modules, their settings, keybinds,

@@ -1,5 +1,6 @@
 package dev.vibecode.ui.hud;
 
+import dev.vibecode.core.BoolSetting;
 import dev.vibecode.core.Category;
 import dev.vibecode.core.Icons;
 import dev.vibecode.core.ModeSetting;
@@ -196,7 +197,7 @@ public final class Hud {
     // ---- elements ---------------------------------------------------------
 
     private float watermarkWidth(Canvas c) {
-        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.5", 6.2f, false) + 9;
+        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.6", 6.2f, false) + 9;
     }
 
     private float watermark(Canvas c, float x, float y) {
@@ -210,7 +211,7 @@ public final class Hud {
         c.text("V", x + 8 + (12 - c.textWidth("V", 8f, true)) / 2f, y + 4 + (12 - c.textHeight(8f)) / 2f - 0.5f,
                 8f, true, 0xFFFFFFFF);
         c.text("VIBECODE", x + 26, y + (h - c.textHeight(8.4f)) / 2f, 8.4f, true, Theme.TEXT);
-        c.text("1.5", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
+        c.text("1.6", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
         return h;
     }
 
@@ -275,7 +276,8 @@ public final class Hud {
         float keySize = 17f;
         float gap = 3f;
         float blockW = keySize * 3 + gap * 2;
-        float blockH = keySize * 3 + gap * 2;
+        boolean mouse = bool("keystrokes", "mouse", true);
+        float blockH = keySize * 3 + gap * 2 + (mouse ? keySize + gap : 0f);
         float[] at = place("keystrokes", screenW - PAD - blockW, screenH - PAD - blockH,
                 blockW, blockH, screenW, screenH);
         float x = at[0];
@@ -286,7 +288,22 @@ public final class Hud {
         key(c, x + keySize + gap, y + keySize + gap, keySize, "S", data.keyDown(83));
         key(c, x + (keySize + gap) * 2, y + keySize + gap, keySize, "D", data.keyDown(68));
         key(c, x, y + (keySize + gap) * 2, blockW, "SPACE", data.keyDown(32));
+        if (mouse) {
+            float half = (blockW - gap) / 2f;
+            float mouseY = y + (keySize + gap) * 3;
+            cpsKey(c, x, mouseY, half, keySize, "LMB", data.cpsLeft());
+            cpsKey(c, x + half + gap, mouseY, half, keySize, "RMB", data.cpsRight());
+        }
         record("keystrokes", x, y, blockW, blockH);
+    }
+
+    /** Mouse button with its click count, dimmed while the button is idle. */
+    private void cpsKey(Canvas c, float x, float y, float w, float h, String label, int cps) {
+        c.roundRect(x, y, w, h, 4.5f, Appearance.tint(0xB80B0D12));
+        c.roundRect(x, y, w, h, 4.5f, Appearance.tint(0x2A232936));
+        c.roundRect(x + 1, y + 1, w - 2, h - 2, 4f, Appearance.tint(0xB80B0D12));
+        c.textCentered(label + " " + cps, x + w / 2f, y + (h - c.textHeight(6.2f)) / 2f, 6.2f, true,
+                cps > 0 ? Theme.TEXT : Theme.TEXT_DIM);
     }
 
     private void key(Canvas c, float x, float y, float w, String label, boolean down) {
@@ -315,15 +332,19 @@ public final class Hud {
         }
         float slot = 19f;
         float gap = 3f;
+        boolean percent = bool("armor", "percent", true);
+        // room under each slot for the percentage, so the bar stays readable
+        float labelH = percent ? 7.5f : 0f;
+        float panelH = slot + 6 + labelH;
         float w = gear.size() * slot + (gear.size() - 1) * gap;
         // default: centred just above the hotbar, clear of the chat box
-        float[] at = place("armor", Math.round(screenW / 2f - w / 2f), screenH - 62f, w + 6, slot + 6,
+        float[] at = place("armor", Math.round(screenW / 2f - w / 2f), screenH - 62f - labelH, w + 6, panelH,
                 screenW, screenH);
         float x = at[0] + 3f;
         float y = at[1] + 3f;
-        c.roundRect(x - 3, y - 3, w + 6, slot + 6, 6f, Appearance.tint(0xC60B0D12));
-        c.roundRect(x - 3, y - 3, w + 6, slot + 6, 6f, Appearance.tint(0x2A232936));
-        c.roundRect(x - 2, y - 2, w + 4, slot + 4, 5.5f, Appearance.tint(0xC60B0D12));
+        c.roundRect(x - 3, y - 3, w + 6, panelH, 6f, Appearance.tint(0xC60B0D12));
+        c.roundRect(x - 3, y - 3, w + 6, panelH, 6f, Appearance.tint(0x2A232936));
+        c.roundRect(x - 2, y - 2, w + 4, panelH - 2, 5.5f, Appearance.tint(0xC60B0D12));
         for (int i = 0; i < gear.size(); i++) {
             float sx = x + i * (slot + gap);
             Object stack = gear.get(i);
@@ -336,9 +357,13 @@ public final class Hud {
                 int color = dur > 0.5f ? Theme.GREEN : dur > 0.2f ? Theme.YELLOW : Theme.RED;
                 c.roundRect(sx, y + slot - 2, slot, 2.2f, 1.1f, 0xFF14171F);
                 c.roundRect(sx, y + slot - 2, Math.max(2f, slot * dur), 2.2f, 1.1f, color);
+                if (percent) {
+                    c.textCentered(Math.round(dur * 100f) + "%", sx + slot / 2f, y + slot + 1.5f, 6f, false,
+                            color);
+                }
             }
         }
-        record("armor", at[0], at[1], w + 6, slot + 6);
+        record("armor", at[0], at[1], w + 6, panelH);
     }
 
     /**
@@ -346,7 +371,18 @@ public final class Hud {
      * level and the time left. Beneficial first, soonest to run out on top.
      */
     private void potions(Canvas c, float colX, float colY, int screenW, int screenH, HudData data) {
-        List<HudData.Effect> effects = new ArrayList<>(data.effects());
+        String show = mode("potionstatus", "show", "All");
+        List<HudData.Effect> effects = new ArrayList<>();
+        for (HudData.Effect effect : data.effects()) {
+            boolean harmful = effect.kind() == HudData.Effect.Kind.HARMFUL;
+            if (show.equals("Buffs") && harmful) {
+                continue;
+            }
+            if (show.equals("Debuffs") && !harmful) {
+                continue;
+            }
+            effects.add(effect);
+        }
         if (effects.isEmpty()) {
             return;
         }
@@ -436,6 +472,19 @@ public final class Hud {
             float d = Math.max(1.6f, thickness * 1.6f);
             c.roundRect(cx - d / 2f, cy - d / 2f, d, d, d / 2f, 0xFFFFFFFF);
         }
+    }
+
+    private static boolean bool(String moduleId, String settingId, boolean fallback) {
+        Module module = ModuleManager.get(moduleId);
+        if (module == null) {
+            return fallback;
+        }
+        for (Setting setting : module.settings()) {
+            if (setting.id().equals(settingId) && setting instanceof BoolSetting flag) {
+                return flag.get();
+            }
+        }
+        return fallback;
     }
 
     private static float number(String moduleId, String settingId, float fallback) {

@@ -98,9 +98,15 @@ public final class Preview {
         ModuleManager.register(hud("ping", "Ping", "Server latency", Icons.WIFI));
         ModuleManager.register(hud("speed", "Speedometer", "Horizontal blocks per second", Icons.ARROW_UP_RIGHT));
         ModuleManager.register(hud("clock", "World Clock", "In-game time of day", Icons.CLOCK));
-        ModuleManager.register(hud("keystrokes", "Keystrokes", "Movement keys", Icons.KEYBOARD));
-        ModuleManager.register(hud("armor", "Armor Status", "Gear durability", Icons.SHIELD));
-        ModuleManager.register(hud("potionstatus", "Potion Status", "Active effects and timers", Icons.FLASK));
+        Module keystrokes = hud("keystrokes", "Keystrokes", "Movement keys", Icons.KEYBOARD);
+        keystrokes.addSetting(new BoolSetting("mouse", "Mouse buttons", true));
+        ModuleManager.register(keystrokes);
+        Module armor = hud("armor", "Armor Status", "Gear durability", Icons.SHIELD);
+        armor.addSetting(new BoolSetting("percent", "Durability %", true));
+        ModuleManager.register(armor);
+        Module potions = hud("potionstatus", "Potion Status", "Active effects and timers", Icons.FLASK);
+        potions.addSetting(new ModeSetting("show", "Show", new String[]{"All", "Buffs", "Debuffs"}, 0));
+        ModuleManager.register(potions);
         Module crosshair = new Module("crosshair", "Custom Crosshair", "Cleaner crosshair", Category.HUD, Icons.TARGET);
         crosshair.addSetting(new ModeSetting("style", "Style", new String[]{"Cross", "Dot", "Both"}, 2));
         crosshair.addSetting(new NumberSetting("size", "Size", 5.0, 3.0, 12.0, 0.5));
@@ -351,18 +357,19 @@ public final class Preview {
             return glfwKey == 87 || glfwKey == 68;
         }
 
+        private final List<Object> gear = new ArrayList<>(List.of(
+                new Object(), new Object(), new Object(), new Object(), new Object()));
+        private final float[] durability = {0.82f, 0.45f, 0.12f, -1f, 0.66f};
+
         @Override
         public List<Object> gear() {
-            List<Object> list = new ArrayList<>();
-            for (int i = 0; i < 5; i++) {
-                list.add(new Object());
-            }
-            return list;
+            return gear;
         }
 
         @Override
         public float durability(Object stack) {
-            return -1f;
+            int index = gear.indexOf(stack);
+            return index < 0 ? -1f : durability[index];
         }
 
         @Override
