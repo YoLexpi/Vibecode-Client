@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
 
 /**
  * The whole click GUI: rail, module grid and per-module settings.
@@ -56,9 +57,9 @@ public final class ClickGui {
     private NumberSetting dragging;
     private float dragX;
     private float dragW;
-    private boolean draggingOpacity;
-    private float opacityX;
-    private float opacityW;
+    private DoubleConsumer sliderSetter;
+    private float sliderX;
+    private float sliderW;
     private Module listeningModule;
     private Setting listeningSetting;
 
@@ -227,9 +228,8 @@ public final class ClickGui {
             HudEditor.mouseDragged(mouseX, mouseY, Math.round(viewW), Math.round(viewH));
             return;
         }
-        if (draggingOpacity) {
-            Appearance.setHudOpacity(Appearance.MIN_OPACITY + (1f - Appearance.MIN_OPACITY)
-                    * clamp01((float) ((mouseX - opacityX) / opacityW)));
+        if (sliderSetter != null) {
+            sliderSetter.accept(clamp01((float) ((mouseX - sliderX) / sliderW)));
             return;
         }
         if (dragging != null) {
@@ -239,7 +239,7 @@ public final class ClickGui {
 
     public void mouseReleased() {
         dragging = null;
-        draggingOpacity = false;
+        sliderSetter = null;
         HudEditor.mouseReleased();
     }
 
@@ -294,7 +294,7 @@ public final class ClickGui {
 
     private float desiredHeight() {
         if (appearance) {
-            return 228f;
+            return 264f;
         }
         if (settingsModule != null) {
             float h = 56f;
@@ -683,7 +683,7 @@ public final class ClickGui {
 
         c.icon(Icons.LAYERS, backX + 32, backY + 3, 15f, Theme.scaleAlpha(Theme.ACCENT, anim));
         c.text("Appearance", backX + 53, cy + 10, 11.5f, true, Theme.scaleAlpha(Theme.TEXT, anim));
-        c.text("Accent theme, HUD opacity and notifications", backX + 53, cy + 25, 6.4f, false,
+        c.text("Theme, HUD opacity, HUD scale and notifications", backX + 53, cy + 25, 6.4f, false,
                 Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
 
         float labelY = cy + 50;
@@ -723,32 +723,35 @@ public final class ClickGui {
             }
         }
 
-        float rowY = sy + sh + 15f;
+        float rowY = sy + sh + 14f;
         Draw.divider(c, cx, rowY, CONTENT_W, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
-        rowY += 9f;
+        rowY += 7f;
 
-        boolean sliderHover = inside(mx, my, cx, rowY, CONTENT_W, 30);
-        c.text("HUD background", cx, rowY + 2, 7.6f, true, Theme.scaleAlpha(Theme.TEXT, anim));
-        c.textRight(Math.round(Appearance.hudOpacity() * 100f) + "%", cx + CONTENT_W, rowY + 2.6f, 7f, false,
-                Theme.scaleAlpha(Theme.TEXT_DIM, anim));
-        float trackX = cx + 3f;
-        float trackW = CONTENT_W - 6f;
-        float fraction = (Appearance.hudOpacity() - Appearance.MIN_OPACITY)
-                / (1f - Appearance.MIN_OPACITY);
-        Draw.slider(c, trackX, rowY + 18f, trackW, 3f, fraction, sliderHover || draggingOpacity);
-        hits.add(new Hit(trackX - 4, rowY + 5, CONTENT_W + 8, 26, mx0 -> {
-            draggingOpacity = true;
-            opacityX = trackX;
-            opacityW = trackW;
-            Appearance.setHudOpacity(Appearance.MIN_OPACITY + (1f - Appearance.MIN_OPACITY)
-                    * clamp01((mx0 - trackX) / trackW));
-        }, null));
-        if (sliderHover && !draggingOpacity) {
+        boolean opacityHover = inside(mx, my, cx, rowY, CONTENT_W, 28);
+        rowY = sliderRow(c, cx, rowY, "HUD background",
+                Math.round(Appearance.hudOpacity() * 100f) + "%",
+                (Appearance.hudOpacity() - Appearance.MIN_OPACITY) / (1f - Appearance.MIN_OPACITY),
+                opacityHover, anim,
+                f -> Appearance.setHudOpacity(Appearance.MIN_OPACITY + (1f - Appearance.MIN_OPACITY) * (float) f));
+        if (opacityHover) {
             tooltip("HUD background", "How solid every HUD chip looks", "Lower it to keep the world visible");
         }
 
-        rowY += 30f;
+        Draw.divider(c, cx, rowY - 2, CONTENT_W, Theme.scaleAlpha(0xFF14181F, anim));
+        boolean scaleHover = inside(mx, my, cx, rowY + 3, CONTENT_W, 28);
+        rowY = sliderRow(c, cx, rowY + 3, "HUD scale",
+                Math.round(Appearance.hudScale() * 100f) + "%",
+                (Appearance.hudScale() - Appearance.MIN_SCALE) / (Appearance.MAX_SCALE - Appearance.MIN_SCALE),
+                scaleHover, anim,
+                f -> Appearance.setHudScale(Appearance.MIN_SCALE
+                        + (Appearance.MAX_SCALE - Appearance.MIN_SCALE) * (float) f));
+        if (scaleHover) {
+            tooltip("HUD scale", "Shrinks or grows the whole overlay", "Chips, text and spacing scale together");
+        }
+
+        rowY += 3f;
         Draw.divider(c, cx, rowY, CONTENT_W, Theme.scaleAlpha(0xFF14181F, anim));
+        rowY += 4f;
         c.text("Toggle notifications", cx + 1, rowY + (27 - c.textHeight(7.6f)) / 2f, 7.6f, false,
                 Theme.scaleAlpha(Theme.TEXT_DIM, anim));
         Draw.toggle(c, cx + CONTENT_W - 24, rowY + (27 - 13) / 2f, 24, 13,
@@ -764,6 +767,26 @@ public final class ClickGui {
                 Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
         c.textRight("Saved to config", cx + CONTENT_W, footerY + (20 - c.textHeight(6.4f)) / 2f, 6.4f, false,
                 Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+    }
+
+    /**
+     * Labelled slider row for the appearance page. The setter receives a 0..1
+     * fraction and remembers itself so dragging needs no per-slider state.
+     */
+    private float sliderRow(Canvas c, float cx, float rowY, String label, String value, float fraction,
+                            boolean hovered, float anim, DoubleConsumer setter) {
+        c.text(label, cx, rowY + 2, 7.6f, true, Theme.scaleAlpha(Theme.TEXT, anim));
+        c.textRight(value, cx + CONTENT_W, rowY + 2.6f, 7f, false, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+        float trackX = cx + 3f;
+        float trackW = CONTENT_W - 6f;
+        Draw.slider(c, trackX, rowY + 18f, trackW, 3f, fraction, hovered);
+        hits.add(new Hit(trackX - 4, rowY + 5, CONTENT_W + 8, 26, mx0 -> {
+            sliderSetter = setter;
+            sliderX = trackX;
+            sliderW = trackW;
+            setter.accept(clamp01((mx0 - trackX) / trackW));
+        }, null));
+        return rowY + 30f;
     }
 
     private void renderSettings(Canvas c, float cx, float cy, double mx, double my, float anim, float dt) {

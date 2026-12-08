@@ -6,6 +6,7 @@ import dev.vibecode.core.ModeSetting;
 import dev.vibecode.core.Module;
 import dev.vibecode.core.ModuleManager;
 import dev.vibecode.core.NumberSetting;
+import dev.vibecode.ui.Appearance;
 import dev.vibecode.ui.Canvas;
 import dev.vibecode.ui.ClickGui;
 import dev.vibecode.ui.Theme;
@@ -55,8 +56,9 @@ public final class Preview {
         renderClickGui(out, "clickgui-settings.png", 1280, 720, Category.VISUAL, "zoom", 380, 260);
         renderClickGui(out, "clickgui-movement.png", 1280, 720, Category.MOVEMENT, null, -1, -1);
         renderClickGui(out, "clickgui-starred.png", 1280, 720, Category.VISUAL, null, 400, 300, true);
-        renderHud(out, "hud.png");
-        renderHudEditor(out, "hud-editor.png");
+        renderHud(out, "hud.png", 1f);
+        renderHud(out, "hud-large.png", 1.3f);
+        renderHudEditor(out, "hud-editor.png", 1.25f);
         renderAppearance(out, "clickgui-appearance.png");
     }
 
@@ -162,7 +164,8 @@ public final class Preview {
         g.fillOval(w - 300, -120, 400, 400);
     }
 
-    static void renderHud(File out, String name) throws Exception {
+    static void renderHud(File out, String name, float scale) throws Exception {
+        Appearance.setHudScale(scale);
         int w = 1280;
         int h = 720;
         BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
@@ -180,6 +183,7 @@ public final class Preview {
         g.dispose();
         ImageIO.write(image, "png", new File(out, name));
         System.out.println("wrote " + name);
+        Appearance.setHudScale(1f);
     }
 
     /** Appearance page shown with the Rose accent so the recolour is obvious. */
@@ -212,7 +216,8 @@ public final class Preview {
         Theme.setPalette(0);
     }
 
-    static void renderHudEditor(File out, String name) throws Exception {
+    static void renderHudEditor(File out, String name, float scale) throws Exception {
+        Appearance.setHudScale(scale);
         int w = 1280;
         int h = 720;
         BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
@@ -230,6 +235,7 @@ public final class Preview {
         g.dispose();
         ImageIO.write(image, "png", new File(out, name));
         System.out.println("wrote " + name);
+        Appearance.setHudScale(1f);
     }
 
     static final class FakeData implements HudData {

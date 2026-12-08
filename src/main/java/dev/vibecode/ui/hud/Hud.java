@@ -9,6 +9,7 @@ import dev.vibecode.core.NumberSetting;
 import dev.vibecode.core.Setting;
 import dev.vibecode.ui.Appearance;
 import dev.vibecode.ui.Canvas;
+import dev.vibecode.ui.ScaledCanvas;
 import dev.vibecode.ui.Theme;
 
 import java.util.LinkedHashMap;
@@ -29,11 +30,18 @@ public final class Hud {
         return BOUNDS;
     }
 
-    public void render(Canvas c, int screenW, int screenH, HudData data) {
+    public void render(Canvas raw, int screenW, int screenH, HudData data) {
         BOUNDS.clear();
         if (!data.hasPlayer()) {
             return;
         }
+        // everything below lays out in unscaled units; the canvas applies the size
+        float scale = Appearance.hudScale();
+        Canvas c = scale == 1f ? raw : new ScaledCanvas(raw, scale);
+        int realW = screenW;
+        int realH = screenH;
+        screenW = Math.max(1, Math.round(screenW / scale));
+        screenH = Math.max(1, Math.round(screenH / scale));
         float colX = PAD;
         float colY = PAD;
 
@@ -90,7 +98,8 @@ public final class Hud {
             keystrokes(c, screenW, screenH, data);
         }
         if (on("crosshair")) {
-            crosshair(c, screenW, screenH);
+            // the crosshair has its own size setting, so it never follows HUD scale
+            crosshair(raw, realW, realH);
         }
         Toasts.render(c, screenW, screenH);
     }
@@ -182,7 +191,7 @@ public final class Hud {
     // ---- elements ---------------------------------------------------------
 
     private float watermarkWidth(Canvas c) {
-        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.2", 6.2f, false) + 9;
+        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.3", 6.2f, false) + 9;
     }
 
     private float watermark(Canvas c, float x, float y) {
@@ -196,7 +205,7 @@ public final class Hud {
         c.text("V", x + 8 + (12 - c.textWidth("V", 8f, true)) / 2f, y + 4 + (12 - c.textHeight(8f)) / 2f - 0.5f,
                 8f, true, 0xFFFFFFFF);
         c.text("VIBECODE", x + 26, y + (h - c.textHeight(8.4f)) / 2f, 8.4f, true, Theme.TEXT);
-        c.text("1.2", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
+        c.text("1.3", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
         return h;
     }
 

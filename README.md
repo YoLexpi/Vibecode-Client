@@ -26,9 +26,9 @@ fight — plus the quality-of-life modules you actually use.
 | --- | --- |
 | ![HUD editor](docs/preview/hud-editor.png) | ![Starred](docs/preview/clickgui-starred.png) |
 
-| Appearance — six accent themes, HUD opacity |
-| --- |
-| ![Appearance](docs/preview/clickgui-appearance.png) |
+| Appearance — six accent themes, HUD opacity and scale | HUD at 130% |
+| --- | --- |
+| ![Appearance](docs/preview/clickgui-appearance.png) | ![Scaled HUD](docs/preview/hud-large.png) |
 
 ---
 
@@ -42,10 +42,13 @@ fight — plus the quality-of-life modules you actually use.
   so module names and descriptions always stay inside their cards.
 - **A HUD you can move.** Open the HUD category, press the drag icon and drag any element. Edges snap,
   positions are saved as screen fractions, and a single click resets the layout.
+- **Size it to your screen.** One slider scales the whole overlay from 80% to 145% — chips, text,
+  spacing and toasts grow together, while every element keeps the position you gave it.
 - **Star what you use.** Tap the star on a module's settings page and it jumps to the top of its
   category and into the **Starred** view, one click from the header.
 - **Make it yours.** Six accent themes recolour the whole client at once — menu, HUD, toggles and
-  toasts. The same page sets how solid the HUD chips are and whether toggles show a notification.
+  toasts. The same page sets how solid the HUD chips are, how large the overlay is drawn and whether
+  toggles show a notification.
 - **Feedback, not noise.** Toggling a module slides in a small card bottom-right; hovering a clipped
   label or a control explains it in a tooltip instead of overlapping the next card.
 - **Lightweight.** Client side only, no background services, no config server, ~250 KB of jar.
@@ -90,8 +93,9 @@ All keybinds can be changed in the menu (module → settings → Keybind) or in 
 Everything is stored in `.minecraft/config/vibecode.properties` as plain text, so profiles are easy to
 copy, share or version. HUD positions live in the same file as `hud.<element>.x` / `hud.<element>.y`
 fractions of the screen, so a dragged layout survives GUI-scale and window-size changes. The accent
-theme is `ui.accent` (index into the palette list), HUD opacity is `ui.hudOpacity` and the toggle
-notifications switch is `ui.toasts`.
+theme is `ui.accent` (index into the palette list), HUD opacity is `ui.hudOpacity`, the overlay size
+multiplier is `ui.hudScale` (0.8–1.45, snapped to 5%) and the toggle notifications switch is
+`ui.toasts`.
 
 ## Build from source
 

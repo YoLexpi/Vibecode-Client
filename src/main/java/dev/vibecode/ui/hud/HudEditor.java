@@ -1,7 +1,9 @@
 package dev.vibecode.ui.hud;
 
 import dev.vibecode.core.Icons;
+import dev.vibecode.ui.Appearance;
 import dev.vibecode.ui.Canvas;
+import dev.vibecode.ui.ScaledCanvas;
 import dev.vibecode.ui.Theme;
 
 import java.util.Map;
@@ -51,6 +53,10 @@ public final class HudEditor {
         if (!active) {
             return false;
         }
+        // recorded bounds are unscaled, so mouse positions are converted to match
+        float scale = Appearance.hudScale();
+        mouseX /= scale;
+        mouseY /= scale;
         String hit = elementAt(mouseX, mouseY);
         if (hit == null) {
             return false;
@@ -66,6 +72,11 @@ public final class HudEditor {
         if (dragging == null) {
             return false;
         }
+        float scale = Appearance.hudScale();
+        mouseX /= scale;
+        mouseY /= scale;
+        screenW = Math.max(1, Math.round(screenW / scale));
+        screenH = Math.max(1, Math.round(screenH / scale));
         float[] bounds = Hud.bounds().get(dragging);
         if (bounds == null) {
             dragging = null;
@@ -136,12 +147,16 @@ public final class HudEditor {
 
     // ---- render -----------------------------------------------------------
 
-    public static void render(Canvas c, int screenW, int screenH, double mouseX, double mouseY) {
+    public static void render(Canvas raw, int screenW, int screenH, double mouseX, double mouseY) {
         resetHit = null;
         doneHit = null;
         if (!active) {
             return;
         }
+        float scale = Appearance.hudScale();
+        Canvas c = scale == 1f ? raw : new ScaledCanvas(raw, scale);
+        mouseX /= scale;
+        mouseY /= scale;
         String hovered = elementAt(mouseX, mouseY);
         for (Map.Entry<String, float[]> entry : Hud.bounds().entrySet()) {
             String id = entry.getKey();
@@ -160,7 +175,8 @@ public final class HudEditor {
                 label(c, id, b[0], b[1]);
             }
         }
-        toolbar(c, screenW);
+        // the toolbar is menu chrome, so it keeps the real pixel size
+        toolbar(raw, screenW);
     }
 
     private static void label(Canvas c, String id, float x, float y) {
