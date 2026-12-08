@@ -359,7 +359,7 @@ public final class Preview {
 
         private final List<Object> gear = new ArrayList<>(List.of(
                 new Object(), new Object(), new Object(), new Object(), new Object()));
-        private final float[] durability = {0.82f, 0.45f, 0.12f, -1f, 0.66f};
+        private final float[] durability = {0.82f, 0.45f, 0.08f, -1f, 0.66f};
 
         @Override
         public List<Object> gear() {
@@ -370,6 +370,16 @@ public final class Preview {
         public float durability(Object stack) {
             int index = gear.indexOf(stack);
             return index < 0 ? -1f : durability[index];
+        }
+
+        @Override
+        public boolean mouseDown(int button) {
+            return button == 0;
+        }
+
+        @Override
+        public float zoomFactor() {
+            return 4f;
         }
 
         @Override

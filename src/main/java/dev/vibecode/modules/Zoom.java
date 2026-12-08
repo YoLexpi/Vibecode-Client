@@ -43,6 +43,11 @@ public final class Zoom extends Module {
         factor.set(factor.get() + amount * 0.5);
     }
 
+    /** Strength while the key is held, 1 when the view is not zoomed. */
+    public float activeFactor() {
+        return held ? factor.getFloat() : 1f;
+    }
+
     /** Multiplier applied to the vanilla FOV. */
     public float fovMultiplier(float delta) {
         float speed = scroll.get() ? 0.45f : 0.6f;

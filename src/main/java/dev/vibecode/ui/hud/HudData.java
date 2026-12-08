@@ -29,6 +29,16 @@ public interface HudData {
 
     boolean keyDown(int glfwKey);
 
+    /** GLFW mouse button (0 left, 1 right) held right now. */
+    default boolean mouseDown(int button) {
+        return false;
+    }
+
+    /** Zoom strength while the zoom key is held, 1 when not zooming. */
+    default float zoomFactor() {
+        return 1f;
+    }
+
     /** Four armour slots (helmet first) followed by the held item; nulls allowed. */
     List<Object> gear();
 

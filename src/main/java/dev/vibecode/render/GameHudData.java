@@ -1,5 +1,6 @@
 package dev.vibecode.render;
 
+import dev.vibecode.modules.Zoom;
 import dev.vibecode.ui.hud.HudData;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -10,6 +11,7 @@ import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.item.ItemStack;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -89,6 +91,20 @@ public final class GameHudData implements HudData {
             return false;
         }
         return InputUtil.isKeyPressed(client.getWindow(), glfwKey);
+    }
+
+    @Override
+    public boolean mouseDown(int button) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.getWindow() == null) {
+            return false;
+        }
+        return GLFW.glfwGetMouseButton(client.getWindow().getHandle(), button) == GLFW.GLFW_PRESS;
+    }
+
+    @Override
+    public float zoomFactor() {
+        return Zoom.INSTANCE.activeFactor();
     }
 
     @Override

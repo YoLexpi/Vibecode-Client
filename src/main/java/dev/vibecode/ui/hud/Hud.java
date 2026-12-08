@@ -107,6 +107,7 @@ public final class Hud {
             // the crosshair has its own size setting, so it never follows HUD scale
             crosshair(raw, realW, realH);
         }
+        zoomIndicator(c, screenW, screenH, data.zoomFactor());
         Toasts.render(c, screenW, screenH);
     }
 
@@ -197,7 +198,7 @@ public final class Hud {
     // ---- elements ---------------------------------------------------------
 
     private float watermarkWidth(Canvas c) {
-        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.6", 6.2f, false) + 9;
+        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.7", 6.2f, false) + 9;
     }
 
     private float watermark(Canvas c, float x, float y) {
@@ -211,7 +212,7 @@ public final class Hud {
         c.text("V", x + 8 + (12 - c.textWidth("V", 8f, true)) / 2f, y + 4 + (12 - c.textHeight(8f)) / 2f - 0.5f,
                 8f, true, 0xFFFFFFFF);
         c.text("VIBECODE", x + 26, y + (h - c.textHeight(8.4f)) / 2f, 8.4f, true, Theme.TEXT);
-        c.text("1.6", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
+        c.text("1.7", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
         return h;
     }
 
@@ -291,14 +292,21 @@ public final class Hud {
         if (mouse) {
             float half = (blockW - gap) / 2f;
             float mouseY = y + (keySize + gap) * 3;
-            cpsKey(c, x, mouseY, half, keySize, "LMB", data.cpsLeft());
-            cpsKey(c, x + half + gap, mouseY, half, keySize, "RMB", data.cpsRight());
+            cpsKey(c, x, mouseY, half, keySize, "LMB", data.cpsLeft(), data.mouseDown(0));
+            cpsKey(c, x + half + gap, mouseY, half, keySize, "RMB", data.cpsRight(), data.mouseDown(1));
         }
         record("keystrokes", x, y, blockW, blockH);
     }
 
-    /** Mouse button with its click count, dimmed while the button is idle. */
-    private void cpsKey(Canvas c, float x, float y, float w, float h, String label, int cps) {
+    /** Mouse button with its click count, lit while the button is held. */
+    private void cpsKey(Canvas c, float x, float y, float w, float h, String label, int cps, boolean down) {
+        if (down) {
+            c.roundRectGradient(x, y, w, h, 4.5f, Appearance.tint(Theme.GRAD_TOP),
+                    Appearance.tint(Theme.GRAD_BOTTOM));
+            c.textCentered(label + " " + cps, x + w / 2f, y + (h - c.textHeight(6.2f)) / 2f, 6.2f, true,
+                    0xFFFFFFFF);
+            return;
+        }
         c.roundRect(x, y, w, h, 4.5f, Appearance.tint(0xB80B0D12));
         c.roundRect(x, y, w, h, 4.5f, Appearance.tint(0x2A232936));
         c.roundRect(x + 1, y + 1, w - 2, h - 2, 4f, Appearance.tint(0xB80B0D12));
@@ -357,13 +365,45 @@ public final class Hud {
                 int color = dur > 0.5f ? Theme.GREEN : dur > 0.2f ? Theme.YELLOW : Theme.RED;
                 c.roundRect(sx, y + slot - 2, slot, 2.2f, 1.1f, 0xFF14171F);
                 c.roundRect(sx, y + slot - 2, Math.max(2f, slot * dur), 2.2f, 1.1f, color);
+                boolean breaking = dur < 0.1f;
+                if (breaking) {
+                    // about to break: a red edge and a filled badge, readable at a glance
+                    c.rect(sx, y - 1.6f, slot, 1.4f, 0xFFE5484D);
+                }
                 if (percent) {
-                    c.textCentered(Math.round(dur * 100f) + "%", sx + slot / 2f, y + slot + 1.5f, 6f, false,
-                            color);
+                    String pct = Math.round(dur * 100f) + "%";
+                    if (breaking) {
+                        float tw = c.textWidth(pct, 6f, true) + 6f;
+                        c.roundRect(sx + slot / 2f - tw / 2f, y + slot + 0.5f, tw, 9f, 4.5f, 0xFFE5484D);
+                        c.textCentered(pct, sx + slot / 2f, y + slot + 1.4f, 6f, true, 0xFF14161A);
+                    } else {
+                        c.textCentered(pct, sx + slot / 2f, y + slot + 1.5f, 6f, false, color);
+                    }
                 }
             }
         }
         record("armor", at[0], at[1], w + 6, panelH);
+    }
+
+    /** Small chip under the crosshair while the zoom key is held. */
+    private void zoomIndicator(Canvas c, int screenW, int screenH, float factor) {
+        if (factor <= 1.01f) {
+            return;
+        }
+        String value = String.format(Locale.ROOT, "%.1fx", factor);
+        float labelW = c.textWidth("ZOOM", 6.4f, true);
+        float valueW = c.textWidth(value, 6.4f, false);
+        float w = labelW + valueW + 36f;
+        float h = 17f;
+        float x = screenW / 2f - w / 2f;
+        float y = screenH / 2f + 17f;
+        c.roundRect(x, y, w, h, 5f, Appearance.tint(0xC60B0D12));
+        c.roundRect(x, y, w, h, 5f, Appearance.tint(0x2A232936));
+        c.roundRect(x + 1, y + 1, w - 2, h - 2, 4.5f, Appearance.tint(0xC60B0D12));
+        c.icon(Icons.SEARCH, x + 8, y + (h - 8.5f) / 2f, 8.5f, Theme.ACCENT);
+        float baseline = y + (h - c.textHeight(6.4f)) / 2f;
+        c.text("ZOOM", x + 22, baseline, 6.4f, true, Theme.TEXT);
+        c.text(value, x + 22 + labelW + 4, baseline, 6.4f, false, Theme.TEXT_MUTED);
     }
 
     /**
