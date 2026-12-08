@@ -12,6 +12,8 @@ import dev.vibecode.ui.Canvas;
 import dev.vibecode.ui.ScaledCanvas;
 import dev.vibecode.ui.Theme;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -89,6 +91,9 @@ public final class Hud {
             Seg[] segs = {new Seg(worldClock(data.worldTime()), 7.4f, true, Theme.TEXT),
                     new Seg(" TIME", 6.2f, false, Theme.TEXT_MUTED)};
             colY = stack(c, "clock", colX, colY, screenW, screenH, Icons.CLOCK, Theme.YELLOW, segs);
+        }
+        if (on("potionstatus")) {
+            potions(c, colX, colY, screenW, screenH, data);
         }
 
         if (on("armor")) {
@@ -191,7 +196,7 @@ public final class Hud {
     // ---- elements ---------------------------------------------------------
 
     private float watermarkWidth(Canvas c) {
-        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.4", 6.2f, false) + 9;
+        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.5", 6.2f, false) + 9;
     }
 
     private float watermark(Canvas c, float x, float y) {
@@ -205,7 +210,7 @@ public final class Hud {
         c.text("V", x + 8 + (12 - c.textWidth("V", 8f, true)) / 2f, y + 4 + (12 - c.textHeight(8f)) / 2f - 0.5f,
                 8f, true, 0xFFFFFFFF);
         c.text("VIBECODE", x + 26, y + (h - c.textHeight(8.4f)) / 2f, 8.4f, true, Theme.TEXT);
-        c.text("1.4", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
+        c.text("1.5", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
         return h;
     }
 
@@ -334,6 +339,81 @@ public final class Hud {
             }
         }
         record("armor", at[0], at[1], w + 6, slot + 6);
+    }
+
+    /**
+     * Active effects as one compact card: a coloured dot, the effect with its
+     * level and the time left. Beneficial first, soonest to run out on top.
+     */
+    private void potions(Canvas c, float colX, float colY, int screenW, int screenH, HudData data) {
+        List<HudData.Effect> effects = new ArrayList<>(data.effects());
+        if (effects.isEmpty()) {
+            return;
+        }
+        effects.sort(Comparator.comparingInt((HudData.Effect effect) -> effect.kind().ordinal())
+                .thenComparingInt(effect -> effect.seconds() < 0 ? Integer.MAX_VALUE : effect.seconds())
+                .thenComparing(HudData.Effect::name));
+        int shown = Math.min(6, effects.size());
+        float needed = 0;
+        for (int i = 0; i < shown; i++) {
+            HudData.Effect effect = effects.get(i);
+            needed = Math.max(needed, c.textWidth(effectLabel(effect), 7f, true)
+                    + c.textWidth(effectTime(effect), 6.2f, false) + 30f);
+        }
+        float w = Math.max(108f, needed);
+        float rowH = 12.5f;
+        float overflow = effects.size() > shown ? 10f : 0f;
+        float h = 5f + shown * rowH + overflow + 3f;
+        float[] at = place("potionstatus", colX, colY, w, h, screenW, screenH);
+        c.roundRect(at[0], at[1], w, h, 5f, Appearance.tint(0xC60B0D12));
+        c.roundRect(at[0], at[1], w, h, 5f, Appearance.tint(0x2A232936));
+        c.roundRect(at[0] + 1, at[1] + 1, w - 2, h - 2, 4.5f, Appearance.tint(0xC60B0D12));
+
+        float y = at[1] + 5f;
+        for (int i = 0; i < shown; i++) {
+            HudData.Effect effect = effects.get(i);
+            String time = effectTime(effect);
+            float labelSpace = w - 16f - 8f - c.textWidth(time, 6.2f, false) - 8f;
+            c.roundRect(at[0] + 8, y + 3.2f, 3.6f, 3.6f, 1.8f, effectColor(effect.kind()));
+            c.text(c.fit(effectLabel(effect), labelSpace, 7f, true), at[0] + 16, y, 7f, true, Theme.TEXT);
+            c.textRight(time, at[0] + w - 8, y + 0.6f, 6.2f, false, Theme.TEXT_MUTED);
+            y += rowH;
+        }
+        if (overflow > 0) {
+            c.text("+" + (effects.size() - shown) + " more", at[0] + 16, y, 6f, false, Theme.TEXT_MUTED);
+        }
+        record("potionstatus", at[0], at[1], w, h);
+    }
+
+    private static String effectLabel(HudData.Effect effect) {
+        int level = effect.amplifier() + 1;
+        if (level <= 1) {
+            return effect.name();
+        }
+        return effect.name() + " " + switch (level) {
+            case 2 -> "II";
+            case 3 -> "III";
+            case 4 -> "IV";
+            case 5 -> "V";
+            default -> String.valueOf(level);
+        };
+    }
+
+    /** Minutes and seconds left, or "inf" for effects without a timer. */
+    private static String effectTime(HudData.Effect effect) {
+        int seconds = effect.seconds();
+        if (seconds < 0) {
+            return "inf";
+        }
+        return String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
+    }
+
+    private static int effectColor(HudData.Effect.Kind kind) {
+        return switch (kind) {
+            case BENEFICIAL -> Theme.GREEN;
+            case HARMFUL -> Theme.RED;
+            case NEUTRAL -> Theme.ACCENT2;
+        };
     }
 
     private void crosshair(Canvas c, int screenW, int screenH) {

@@ -36,4 +36,17 @@ public interface HudData {
     float durability(Object stack);
 
     boolean hasPlayer();
+
+    /** Active status effects; the HUD decides the row order. */
+    List<Effect> effects();
+
+    /**
+     * One active status effect. The amplifier is 0-based (so 1 renders as II)
+     * and seconds is negative when the effect never runs out.
+     */
+    record Effect(String name, int amplifier, int seconds, Kind kind) {
+        public enum Kind {
+            BENEFICIAL, NEUTRAL, HARMFUL
+        }
+    }
 }

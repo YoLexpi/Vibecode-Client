@@ -38,6 +38,7 @@ public final class Icons {
     public static final char POWER = '\uE021';
     public static final char CHEVRON_LEFT = '\uE022';
     public static final char CHEVRON_UP = '\uE023';
+    public static final char FLASK = '\uE024';
 
     private Icons() {
     }

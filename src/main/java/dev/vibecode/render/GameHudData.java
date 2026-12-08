@@ -6,6 +6,9 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.effect.StatusEffect;
+import net.minecraft.entity.effect.StatusEffectCategory;
+import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.item.ItemStack;
 
 import java.util.ArrayList;
@@ -119,6 +122,28 @@ public final class GameHudData implements HudData {
             return -1f;
         }
         return Math.max(0f, 1f - (float) item.getDamage() / max);
+    }
+
+    @Override
+    public List<HudData.Effect> effects() {
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        if (player == null) {
+            return List.of();
+        }
+        List<HudData.Effect> effects = new ArrayList<>();
+        for (StatusEffectInstance instance : player.getStatusEffects()) {
+            StatusEffect effect = instance.getEffectType().value();
+            StatusEffectCategory category = effect.getCategory();
+            HudData.Effect.Kind kind = category == StatusEffectCategory.BENEFICIAL
+                    ? HudData.Effect.Kind.BENEFICIAL
+                    : category == StatusEffectCategory.HARMFUL
+                            ? HudData.Effect.Kind.HARMFUL
+                            : HudData.Effect.Kind.NEUTRAL;
+            int ticks = instance.getDuration();
+            effects.add(new HudData.Effect(effect.getName().getString(), instance.getAmplifier(),
+                    ticks <= 0 ? -1 : ticks / 20, kind));
+        }
+        return effects;
     }
 
     @Override

@@ -56,9 +56,12 @@ fight — plus the quality-of-life modules you actually use.
 - **Make it yours.** Six accent themes recolour the whole client at once — menu, HUD, toggles and
   toasts. The same page sets how solid the HUD chips are, how large the overlay is drawn and whether
   toggles show a notification.
+- **Effects at a glance.** Potion Status lists every active effect with its level and a live timer,
+  tinted by whether it helps or hurts, soonest to expire on top — no vanilla inventory pause needed.
 - **Feedback, not noise.** Toggling a module slides in a small card bottom-right; hovering a clipped
   label or a control explains it in a tooltip instead of overlapping the next card.
-- **Lightweight.** Client side only, no background services, no config server, ~250 KB of jar.
+- **Lightweight.** Client side only, no background services, no config server; the jar is about
+  1.1 MB, most of it the pre-rendered font atlases.
 
 ## Modules
 
@@ -74,6 +77,7 @@ fight — plus the quality-of-life modules you actually use.
 | | World Clock | | |
 | | Keystrokes | | |
 | | Armor Status | | |
+| | Potion Status | | |
 | | Custom Crosshair | | |
 
 Every module has settings (sliders, switches, modes, keybinds) and remembers them between sessions.

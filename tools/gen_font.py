@@ -69,6 +69,7 @@ ICONS = {
     0xE021: "power",
     0xE022: "chevron_left",
     0xE023: "chevron_up",
+    0xE024: "flask",
 }
 
 EXTRA_CODEPOINTS = [
@@ -245,6 +246,13 @@ def draw_icon(name, size, color=(255, 255, 255, 255)):
     elif name == "power":
         d.arc([4 * u, 5 * u, 20 * u, 21 * u], 300, 240, fill=c, width=int(round(w)))
         _stroke(d, [P(12, 2.6), P(12, 11.4)], w, c)
+    elif name == "flask":
+        # round-bottom potion: cap, neck, bulb and the brew inside it
+        _stroke(d, [P(7.8, 3.4), P(16.2, 3.4)], w, c)
+        _stroke(d, [P(9.7, 3.4), P(9.7, 9.0)], w, c)
+        _stroke(d, [P(14.3, 3.4), P(14.3, 9.0)], w, c)
+        d.ellipse([5.2 * u, 8.2 * u, 18.8 * u, 21.8 * u], outline=c, width=int(round(w)))
+        d.chord([6.6 * u, 9.6 * u, 17.4 * u, 20.4 * u], 25, 155, fill=c)
     else:
         raise ValueError(name)
 

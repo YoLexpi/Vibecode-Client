@@ -100,6 +100,7 @@ public final class Preview {
         ModuleManager.register(hud("clock", "World Clock", "In-game time of day", Icons.CLOCK));
         ModuleManager.register(hud("keystrokes", "Keystrokes", "Movement keys", Icons.KEYBOARD));
         ModuleManager.register(hud("armor", "Armor Status", "Gear durability", Icons.SHIELD));
+        ModuleManager.register(hud("potionstatus", "Potion Status", "Active effects and timers", Icons.FLASK));
         Module crosshair = new Module("crosshair", "Custom Crosshair", "Cleaner crosshair", Category.HUD, Icons.TARGET);
         crosshair.addSetting(new ModeSetting("style", "Style", new String[]{"Cross", "Dot", "Both"}, 2));
         crosshair.addSetting(new NumberSetting("size", "Size", 5.0, 3.0, 12.0, 0.5));
@@ -362,6 +363,16 @@ public final class Preview {
         @Override
         public float durability(Object stack) {
             return -1f;
+        }
+
+        @Override
+        public List<HudData.Effect> effects() {
+            return List.of(
+                    new HudData.Effect("Strength", 1, 92, HudData.Effect.Kind.BENEFICIAL),
+                    new HudData.Effect("Speed", 0, 48, HudData.Effect.Kind.BENEFICIAL),
+                    new HudData.Effect("Regeneration", 1, 12, HudData.Effect.Kind.BENEFICIAL),
+                    new HudData.Effect("Slowness", 0, 35, HudData.Effect.Kind.HARMFUL),
+                    new HudData.Effect("Night Vision", 0, -1, HudData.Effect.Kind.NEUTRAL));
         }
 
         @Override
