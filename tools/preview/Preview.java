@@ -12,6 +12,7 @@ import dev.vibecode.ui.ClickGui;
 import dev.vibecode.ui.Profiles;
 import dev.vibecode.ui.Theme;
 import dev.vibecode.ui.UiFont;
+import dev.vibecode.ui.Waypoints;
 import dev.vibecode.ui.hud.Hud;
 import dev.vibecode.ui.hud.HudData;
 import dev.vibecode.ui.hud.Toasts;
@@ -50,6 +51,7 @@ public final class Preview {
         }
 
         register();
+        seedWaypoints();
 
         // 1280x720 screen at GUI scale 2 -> 640x360 logical
         renderClickGui(out, "clickgui-visual.png", 1280, 720, Category.VISUAL, null, -1, -1);
@@ -63,6 +65,17 @@ public final class Preview {
         renderAppearance(out, "clickgui-appearance.png");
         renderProfiles(out, "clickgui-profiles.png", 500, 380);
         renderKeybinds(out, "clickgui-keybinds.png", 520, 300);
+        renderWaypoints(out, "clickgui-waypoints.png", -1, -1);
+    }
+
+    /** Three saved places so the manager shows rows, distances and the copy hint. */
+    static void seedWaypoints() {
+        Waypoints.setPosition(new Waypoints.Pos(128.4, 64, -204.7, "overworld"));
+        Waypoints.setClipboard(text -> {
+        });
+        Waypoints.add("Base", new Waypoints.Pos(212, 64, -180, "overworld"));
+        Waypoints.add("Village", new Waypoints.Pos(40, 72, -262, "overworld"));
+        Waypoints.add("Stronghold", new Waypoints.Pos(-301, 32, 508, "overworld"));
     }
 
     static void register() {
@@ -76,6 +89,13 @@ public final class Preview {
         Module nobob = new Module("nobobbing", "No View Bobbing", "No camera wobble", Category.VISUAL, Icons.EYE);
         Module nohurt = new Module("nohurtcam", "No Hurt Cam", "No damage shake", Category.VISUAL, Icons.HEART);
         nohurt.setEnabledSilently(true);
+        Module fpsBoost = new Module("fpsboost", "FPS Boost", "Trims heavy effects", Category.VISUAL, Icons.BOLT);
+        Module customFov = new Module("customfov", "Custom FOV", "Locks a field of view", Category.VISUAL, Icons.EYE);
+        customFov.addSetting(new NumberSetting("fov", "FOV", 90.0, 30.0, 120.0, 1.0, "°"));
+        customFov.setEnabledSilently(true);
+        Module autoTool = new Module("autotool", "Auto Tool", "Best tool on attack", Category.MISC, Icons.SWORD);
+        autoTool.addSetting(new BoolSetting("sneak", "Only while sneaking", false));
+        Module cleanHud = new Module("cleanhud", "Clean HUD", "Hides the vanilla HUD", Category.MISC, Icons.MONITOR);
         Module sprint = new Module("sprint", "Toggle Sprint", "Always sprint", Category.MOVEMENT, Icons.BOLT);
         sprint.setEnabledSilently(true);
         Module sneak = new Module("sneak", "Toggle Sneak", "Always sneak", Category.MOVEMENT, Icons.SHIELD);
@@ -94,14 +114,34 @@ public final class Preview {
         copy.setKey(74);
         smooth.setKey(75);
         respawn.setKey(78);
+        fpsBoost.setKey(72);
+        customFov.setKey(79);
+        autoTool.setKey(80);
+        cleanHud.setKey(71);
 
         zoom.setFavorite(true);
         sprint.setFavorite(true);
 
-        Module[] modules = {fullbright, zoom, nobob, nohurt, sprint, sneak, jump, copy, smooth, respawn};
+        Module[] modules = {fullbright, zoom, nobob, nohurt, fpsBoost, customFov,
+                sprint, sneak, jump, copy, smooth, respawn, autoTool, cleanHud};
         for (Module module : modules) {
             ModuleManager.register(module);
         }
+        Module waypoint = hud("waypoint", "Waypoint", "Nearest saved place", Icons.MAP_PIN);
+        waypoint.addSetting(new BoolSetting("direction", "Direction", true));
+        ModuleManager.register(waypoint);
+        Module itemCounter = hud("itemcounter", "Item Counter", "Count a useful item", Icons.CUBE);
+        itemCounter.addSetting(new ModeSetting("item", "Count",
+                new String[]{"Totems", "Pearls", "Gapples", "Arrows", "Blocks"}, 0));
+        ModuleManager.register(itemCounter);
+        ModuleManager.register(hud("combo", "Combo Counter", "Hits in a row", Icons.SWORD));
+        Module death = hud("deathmarker", "Death Marker", "Where you last died", Icons.HEART);
+        death.addSetting(new BoolSetting("distance", "Distance", true));
+        ModuleManager.register(death);
+        Module session = hud("session", "Session Stats", "Playtime and distance", Icons.CLOCK);
+        session.addSetting(new BoolSetting("distance", "Distance", true));
+        ModuleManager.register(session);
+        ModuleManager.register(hud("nethercoords", "Nether Coords", "Portal-ready coordinates", Icons.COMPASS));
         ModuleManager.register(hud("watermark", "Watermark", "Vibecode badge", Icons.SPARKLE));
         ModuleManager.register(hud("fps", "FPS Display", "Frames per second", Icons.BOLT));
         ModuleManager.register(hud("coordinates", "Coordinates", "Your position", Icons.MAP_PIN));
@@ -203,8 +243,8 @@ public final class Preview {
     static void renderHud(File out, String name, float scale) throws Exception {
         Toasts.clear();
         Appearance.setHudScale(scale);
-        int w = 1280;
-        int h = 720;
+        int w = 1920;
+        int h = 1080;
         BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = image.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -281,6 +321,34 @@ public final class Preview {
         System.out.println("wrote " + name);
     }
 
+    /** Waypoint manager with three saved places and no hover, so rows read cleanly. */
+    static void renderWaypoints(File out, String name, double mouseX, double mouseY) throws Exception {
+        int w = 1280;
+        int h = 720;
+        BufferedImage scratch = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D sg = scratch.createGraphics();
+        sg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        AwtCanvas warmup = new AwtCanvas(sg, 2f);
+        ClickGui gui = new ClickGui();
+        gui.open();
+        gui.openWaypoints();
+        for (int i = 0; i < 24; i++) {
+            gui.render(warmup, w / 2, h / 2, mouseX, mouseY, 0.05f);
+        }
+        sg.dispose();
+
+        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        paintGameBackdrop(g, w, h);
+        gui.render(new AwtCanvas(g, 2f), w / 2, h / 2, mouseX, mouseY, 0f);
+        g.dispose();
+        ImageIO.write(image, "png", new File(out, name));
+        System.out.println("wrote " + name);
+    }
+
     /** Profiles page with a fake store so the list, hover and input all render. */
     static void renderProfiles(File out, String name, double mouseX, double mouseY) throws Exception {
         final List<String> saved = new ArrayList<>(List.of("Default", "PvP", "Building", "Anarchy"));
@@ -338,8 +406,8 @@ public final class Preview {
     static void renderHudEditor(File out, String name, float scale) throws Exception {
         Toasts.clear();
         Appearance.setHudScale(scale);
-        int w = 1280;
-        int h = 720;
+        int w = 1920;
+        int h = 1080;
         BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = image.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -447,6 +515,43 @@ public final class Preview {
         @Override
         public HudData.Server server() {
             return new HudData.Server("play.vibecode.gg", 128);
+        }
+
+        @Override
+        public int itemCount(String mode) {
+            return switch (mode) {
+                case "Totems" -> 3;
+                case "Pearls" -> 16;
+                case "Gapples" -> 9;
+                case "Arrows" -> 64;
+                case "Blocks" -> 384;
+                default -> 0;
+            };
+        }
+
+        @Override
+        public int combo() {
+            return 4;
+        }
+
+        @Override
+        public HudData.Death death() {
+            return new HudData.Death(96, 64, -242, "overworld");
+        }
+
+        @Override
+        public int sessionSeconds() {
+            return 5040;
+        }
+
+        @Override
+        public double sessionMeters() {
+            return 2412;
+        }
+
+        @Override
+        public String dimension() {
+            return "overworld";
         }
 
         @Override

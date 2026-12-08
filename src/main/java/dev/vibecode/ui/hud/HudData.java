@@ -70,6 +70,39 @@ public interface HudData {
     record Server(String address, int players) {
     }
 
+    /** Count of an item family in the inventory; mode is the module setting. */
+    default int itemCount(String mode) {
+        return 0;
+    }
+
+    /** Hits landed in a row on the current target, 0 when inactive. */
+    default int combo() {
+        return 0;
+    }
+
+    /** Position of the last death, or null when nothing was recorded. */
+    default Death death() {
+        return null;
+    }
+
+    /** Playtime in seconds for this client session. */
+    default int sessionSeconds() {
+        return 0;
+    }
+
+    /** Distance walked in blocks for this client session. */
+    default double sessionMeters() {
+        return 0;
+    }
+
+    /** Dimension path such as "overworld" or "the_nether". */
+    default String dimension() {
+        return "overworld";
+    }
+
+    record Death(double x, double y, double z, String dimension) {
+    }
+
     /**
      * One active status effect. The amplifier is 0-based (so 1 renders as II)
      * and seconds is negative when the effect never runs out.

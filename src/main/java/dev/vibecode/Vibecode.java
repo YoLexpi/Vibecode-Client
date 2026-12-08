@@ -10,8 +10,12 @@ import dev.vibecode.core.ModuleManager;
 import dev.vibecode.gui.VibecodeScreen;
 import dev.vibecode.modules.AutoJump;
 import dev.vibecode.modules.AutoRespawn;
+import dev.vibecode.modules.AutoTool;
+import dev.vibecode.modules.CleanHud;
 import dev.vibecode.modules.CoordsCopy;
 import dev.vibecode.modules.Crosshair;
+import dev.vibecode.modules.CustomFov;
+import dev.vibecode.modules.FpsBoost;
 import dev.vibecode.modules.Fullbright;
 import dev.vibecode.modules.NoBobbing;
 import dev.vibecode.modules.NoHurtCam;
@@ -19,12 +23,15 @@ import dev.vibecode.modules.SmoothCamera;
 import dev.vibecode.modules.ToggleSneak;
 import dev.vibecode.modules.ToggleSprint;
 import dev.vibecode.modules.Zoom;
+import dev.vibecode.render.DeathTracker;
 import dev.vibecode.render.GameHudData;
+import dev.vibecode.render.SessionTracker;
 import dev.vibecode.render.McCanvas;
 import dev.vibecode.ui.Appearance;
 import dev.vibecode.ui.ClickGui;
 import dev.vibecode.ui.Profiles;
 import dev.vibecode.ui.UiFont;
+import dev.vibecode.ui.Waypoints;
 import dev.vibecode.ui.hud.Hud;
 import dev.vibecode.ui.hud.HudLayout;
 import dev.vibecode.ui.hud.Toasts;
@@ -46,7 +53,7 @@ import java.util.Map;
 
 public final class Vibecode implements ClientModInitializer {
     public static final String NAME = "Vibecode";
-    public static final String VERSION = "1.9.0";
+    public static final String VERSION = "2.0.0";
     public static final Logger LOGGER = LoggerFactory.getLogger(NAME);
 
     private static final ClickGui GUI = new ClickGui();
@@ -72,6 +79,8 @@ public final class Vibecode implements ClientModInitializer {
         ModuleManager.setToggleHook(Toasts::push);
         HudLayout.setChangeHook(Config::markDirty);
         Appearance.setChangeHook(Config::markDirty);
+        Waypoints.setChangeHook(Config::markDirty);
+        Waypoints.setClipboard(text -> MinecraftClient.getInstance().keyboard.setClipboard(text));
         Profiles.setStore(Config.PROFILE_STORE);
         boolean firstRun = !Config.exists();
         Config.load();
@@ -103,6 +112,8 @@ public final class Vibecode implements ClientModInitializer {
         ModuleManager.register(Zoom.INSTANCE);
         ModuleManager.register(NoBobbing.INSTANCE);
         ModuleManager.register(NoHurtCam.INSTANCE);
+        ModuleManager.register(new FpsBoost());
+        ModuleManager.register(new CustomFov());
 
         // HUD elements, on by default so the overlay looks right on first launch
         register(new HudModule("watermark", "Watermark", "Vibecode badge", Icons.SPARKLE), true);
@@ -118,6 +129,27 @@ public final class Vibecode implements ClientModInitializer {
         HudModule server = new HudModule("serverinfo", "Server Info", "Address and players", Icons.CUBE);
         server.addSetting(new BoolSetting("players", "Player count", true));
         register(server, true);
+
+        HudModule waypoint = new HudModule("waypoint", "Waypoint", "Nearest saved place", Icons.MAP_PIN);
+        waypoint.addSetting(new BoolSetting("direction", "Direction", true));
+        register(waypoint, true);
+
+        HudModule itemCounter = new HudModule("itemcounter", "Item Counter", "Count a useful item", Icons.CUBE);
+        itemCounter.addSetting(new ModeSetting("item", "Count",
+                new String[]{"Totems", "Pearls", "Gapples", "Arrows", "Blocks"}, 0));
+        register(itemCounter, true);
+
+        register(new HudModule("combo", "Combo Counter", "Hits in a row", Icons.SWORD), true);
+
+        HudModule death = new HudModule("deathmarker", "Death Marker", "Where you last died", Icons.HEART);
+        death.addSetting(new BoolSetting("distance", "Distance", true));
+        register(death, true);
+
+        HudModule session = new HudModule("session", "Session Stats", "Playtime and distance", Icons.CLOCK);
+        session.addSetting(new BoolSetting("distance", "Distance", true));
+        register(session, false);
+
+        register(new HudModule("nethercoords", "Nether Coords", "Portal-ready coordinates", Icons.COMPASS), true);
         HudModule moduleList = new HudModule("modulelist", "Module List", "Enabled modules on screen", Icons.LAYERS);
         moduleList.addSetting(new ModeSetting("sort", "Sort", new String[]{"Width", "Name"}, 0));
         moduleList.addSetting(new BoolSetting("hud", "Include HUD elements", false));
@@ -149,6 +181,8 @@ public final class Vibecode implements ClientModInitializer {
         ModuleManager.register(new CoordsCopy());
         ModuleManager.register(new SmoothCamera());
         ModuleManager.register(new AutoRespawn());
+        ModuleManager.register(new AutoTool());
+        ModuleManager.register(new CleanHud());
     }
 
     private static void register(Module module, boolean enabled) {
@@ -166,8 +200,13 @@ public final class Vibecode implements ClientModInitializer {
 
     private static void tick(MinecraftClient client) {
         if (client.player == null || client.world == null) {
+            Waypoints.setPosition(null);
             return;
         }
+        Waypoints.setPosition(new Waypoints.Pos(client.player.getX(), client.player.getY(), client.player.getZ(),
+                client.world.getRegistryKey().getValue().getPath()));
+        SessionTracker.tick(client);
+        DeathTracker.tick(client);
         if (pendingStateApply) {
             pendingStateApply = false;
             for (Module module : ModuleManager.all()) {

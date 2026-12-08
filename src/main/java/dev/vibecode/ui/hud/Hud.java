@@ -12,6 +12,7 @@ import dev.vibecode.ui.Appearance;
 import dev.vibecode.ui.Canvas;
 import dev.vibecode.ui.ScaledCanvas;
 import dev.vibecode.ui.Theme;
+import dev.vibecode.ui.Waypoints;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -42,6 +43,8 @@ public final class Hud {
         if (!data.hasPlayer()) {
             return;
         }
+        // read once so the combo tracker sees every frame exactly once
+        HudData.Target target = data.target();
         // everything below lays out in unscaled units; the canvas applies the size
         float scale = Appearance.hudScale();
         Canvas c = scale == 1f ? raw : new ScaledCanvas(raw, scale);
@@ -66,7 +69,13 @@ public final class Hud {
             compassBar(c, screenW, screenH, data);
         }
         if (on("targethud")) {
-            targetHud(c, screenW, screenH, data);
+            targetHud(c, screenW, screenH, target);
+        }
+        if (on("combo")) {
+            int hits = data.combo();
+            if (hits >= 2 || HudEditor.isActive()) {
+                combo(c, screenW, screenH, Math.max(2, hits));
+            }
         }
         if (on("fps")) {
             Seg[] segs = {new Seg(String.valueOf(data.fps()), 7.6f, true, Theme.TEXT),
@@ -80,6 +89,17 @@ public final class Hud {
         }
         if (on("coordinates")) {
             colY = stack(c, "coordinates", colX, colY, screenW, screenH, data);
+        }
+        if (on("nethercoords")) {
+            String dimension = data.dimension();
+            if (dimension.equals("overworld") || dimension.equals("the_nether")) {
+                boolean overworld = dimension.equals("overworld");
+                long nx = Math.round(overworld ? data.x() / 8.0 : data.x() * 8.0);
+                long nz = Math.round(overworld ? data.z() / 8.0 : data.z() * 8.0);
+                Seg[] segs = {new Seg(nx + ", " + nz, 7.4f, true, Theme.TEXT),
+                        new Seg(overworld ? "  NETHER" : "  OVERWORLD", 6.2f, false, Theme.TEXT_MUTED)};
+                colY = stack(c, "nethercoords", colX, colY, screenW, screenH, Icons.MAP_PIN, Theme.ACCENT2, segs);
+            }
         }
         if (on("facing")) {
             Seg[] segs = bool("facing", "degrees", true)
@@ -117,8 +137,71 @@ public final class Hud {
                     : new Seg[]{new Seg(address, 7.2f, true, Theme.TEXT)};
             colY = stack(c, "serverinfo", colX, colY, screenW, screenH, Icons.CUBE, Theme.ACCENT2, segs);
         }
+        if (on("waypoint")) {
+            Waypoints.Pos here = new Waypoints.Pos(data.x(), data.y(), data.z(), data.dimension());
+            Waypoints.Point point = Waypoints.nearest(here);
+            if (point == null && HudEditor.isActive()) {
+                point = new Waypoints.Point("Base", data.x() + 84, data.y(), data.z() + 26, data.dimension());
+            }
+            if (point != null) {
+                double dx = point.x() - data.x();
+                double dz = point.z() - data.z();
+                String tail = "  " + Waypoints.distanceText(point.distanceTo(here));
+                if (bool("waypoint", "direction", true)) {
+                    double bearing = Math.toDegrees(Math.atan2(dx, -dz));
+                    if (bearing < 0) {
+                        bearing += 360;
+                    }
+                    tail += "  " + bearing(bearing);
+                }
+                Seg[] segs = {new Seg(c.fit(point.name(), 92f, 7.2f, true), 7.2f, true, Theme.TEXT),
+                        new Seg(tail, 6.2f, false, Theme.TEXT_MUTED)};
+                colY = stack(c, "waypoint", colX, colY, screenW, screenH, Icons.MAP_PIN, Theme.ACCENT, segs);
+            }
+        }
+        if (on("itemcounter")) {
+            String kind = mode("itemcounter", "item", "Totems");
+            int count = data.itemCount(kind);
+            if (count > 0 || HudEditor.isActive()) {
+                Seg[] segs = {new Seg(countText(count), 7.5f, true, Theme.TEXT),
+                        new Seg("  " + kind.toUpperCase(Locale.ROOT), 6.2f, false, Theme.TEXT_MUTED)};
+                colY = stack(c, "itemcounter", colX, colY, screenW, screenH, itemIcon(kind), itemColor(kind), segs);
+            }
+        }
+        if (on("session")) {
+            Seg[] segs = bool("session", "distance", true)
+                    ? new Seg[]{new Seg(duration(data.sessionSeconds()), 7.4f, true, Theme.TEXT),
+                            new Seg("  " + Waypoints.distanceText(data.sessionMeters()), 6.2f, false, Theme.TEXT_MUTED)}
+                    : new Seg[]{new Seg(duration(data.sessionSeconds()), 7.4f, true, Theme.TEXT),
+                            new Seg("  SESSION", 6.2f, false, Theme.TEXT_MUTED)};
+            colY = stack(c, "session", colX, colY, screenW, screenH, Icons.CLOCK, Theme.ACCENT, segs);
+        }
+        if (on("deathmarker")) {
+            HudData.Death death = data.death();
+            if (death == null && HudEditor.isActive()) {
+                death = new HudData.Death(data.x() - 26, data.y(), data.z() - 38, data.dimension());
+            }
+            if (death != null) {
+                String coords = Math.round(death.x()) + " " + Math.round(death.y()) + " " + Math.round(death.z());
+                String tail;
+                if (!death.dimension().equals(data.dimension())) {
+                    tail = "  OTHER WORLD";
+                } else if (bool("deathmarker", "distance", true)) {
+                    double dx = death.x() - data.x();
+                    double dy = death.y() - data.y();
+                    double dz = death.z() - data.z();
+                    tail = "  " + Waypoints.distanceText(Math.sqrt(dx * dx + dy * dy + dz * dz));
+                } else {
+                    tail = "  DEATH";
+                }
+                Seg[] segs = {new Seg(coords, 7.2f, true, Theme.TEXT),
+                        new Seg(tail, 6.2f, false, Theme.TEXT_MUTED)};
+                colY = stack(c, "deathmarker", colX, colY, screenW, screenH, Icons.HEART, Theme.RED, segs);
+            }
+        }
         if (on("potionstatus")) {
-            potions(c, colX, colY, screenW, screenH, data);
+            // a touch more air under the last pill so the card never touches it
+            potions(c, colX, colY + 4f, screenW, screenH, data);
         }
 
         if (on("armor")) {
@@ -167,6 +250,16 @@ public final class Hud {
     }
 
     /** Yaw to a compass point: 0 degrees looks south, 90 west. */
+    /** Compass label for a bearing in degrees, 0 = north, 90 = east. */
+    private static String bearing(double degrees) {
+        String[] names = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+        int index = (int) Math.round(degrees / 45.0) % 8;
+        if (index < 0) {
+            index += 8;
+        }
+        return names[index];
+    }
+
     private static String facing(float yaw) {
         String[] names = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
         int index = Math.round(yaw / 45f) % 8;
@@ -231,7 +324,7 @@ public final class Hud {
     // ---- elements ---------------------------------------------------------
 
     private float watermarkWidth(Canvas c) {
-        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.9", 6.2f, false) + 9;
+        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("2.0", 6.2f, false) + 9;
     }
 
     private float watermark(Canvas c, float x, float y) {
@@ -245,7 +338,7 @@ public final class Hud {
         c.text("V", x + 8 + (12 - c.textWidth("V", 8f, true)) / 2f, y + 4 + (12 - c.textHeight(8f)) / 2f - 0.5f,
                 8f, true, 0xFFFFFFFF);
         c.text("VIBECODE", x + 26, y + (h - c.textHeight(8.4f)) / 2f, 8.4f, true, Theme.TEXT);
-        c.text("1.9", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
+        c.text("2.0", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
         return h;
     }
 
@@ -361,8 +454,7 @@ public final class Hud {
     }
 
     /** Health card for the entity under the crosshair. */
-    private void targetHud(Canvas c, int screenW, int screenH, HudData data) {
-        HudData.Target target = data.target();
+    private void targetHud(Canvas c, int screenW, int screenH, HudData.Target target) {
         if (target == null) {
             if (!HudEditor.isActive()) {
                 return;
@@ -469,6 +561,64 @@ public final class Hud {
             delta += 360f;
         }
         return delta;
+    }
+
+    /** Streak chip above the crosshair, only while a combo is alive. */
+    private void combo(Canvas c, int screenW, int screenH, int hits) {
+        String label = hits + " HIT COMBO";
+        float textW = c.textWidth(label, 7.6f, true);
+        float w = 8 + 9 + 5 + textW + 9;
+        float h = 18f;
+        float[] at = place("combo", Math.round(screenW / 2f - w / 2f),
+                Math.round(screenH / 2f + 50f - h / 2f), w, h, screenW, screenH);
+        c.roundRect(at[0], at[1], w, h, 6f, Appearance.tint(Theme.GRAD_TOP));
+        c.roundRect(at[0], at[1], w, h, 6f, Appearance.tint(Theme.ACCENT_GLOW));
+        c.roundRectGradient(at[0] + 1, at[1] + 1, w - 2, h - 2, 5.5f,
+                Appearance.tint(Theme.GRAD_TOP), Appearance.tint(Theme.GRAD_BOTTOM));
+        c.icon(Icons.SWORD, at[0] + 8, at[1] + (h - 8.5f) / 2f, 8.5f, 0xFFFFFFFF);
+        c.text(label, at[0] + 22, at[1] + (h - c.textHeight(7.6f)) / 2f, 7.6f, true, 0xFFFFFFFF);
+        record("combo", at[0], at[1], w, h);
+    }
+
+    private static String countText(int count) {
+        if (count >= 10000) {
+            return Math.round(count / 1000f) + "k";
+        }
+        if (count >= 1000) {
+            return String.format(Locale.ROOT, "%.1fk", count / 1000f);
+        }
+        return String.valueOf(count);
+    }
+
+    private static String duration(int seconds) {
+        int minutes = seconds / 60;
+        if (minutes >= 60) {
+            return (minutes / 60) + "h " + (minutes % 60) + "m";
+        }
+        if (minutes >= 1) {
+            return minutes + "m";
+        }
+        return seconds + "s";
+    }
+
+    private static char itemIcon(String kind) {
+        return switch (kind) {
+            case "Totems" -> Icons.SHIELD;
+            case "Pearls" -> Icons.SPARKLE;
+            case "Arrows" -> Icons.ARROW_UP_RIGHT;
+            case "Blocks" -> Icons.CUBE;
+            default -> Icons.HEART;
+        };
+    }
+
+    private static int itemColor(String kind) {
+        return switch (kind) {
+            case "Pearls" -> Theme.ACCENT2;
+            case "Gapples" -> Theme.YELLOW;
+            case "Arrows" -> Theme.TEXT_DIM;
+            case "Blocks" -> Theme.YELLOW;
+            default -> Theme.RED;
+        };
     }
 
     private void keystrokes(Canvas c, int screenW, int screenH, HudData data) {

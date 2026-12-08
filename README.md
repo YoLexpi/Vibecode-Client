@@ -30,9 +30,9 @@ fight — plus the quality-of-life modules you actually use.
 | --- | --- |
 | ![Appearance](docs/preview/clickgui-appearance.png) | ![Scaled HUD](docs/preview/hud-large.png) |
 
-| Profiles — save and switch whole setups | Keybinds — every key in one list |
-| --- | --- |
-| ![Profiles](docs/preview/clickgui-profiles.png) | ![Keybinds](docs/preview/clickgui-keybinds.png) |
+| Profiles — save and switch whole setups | Keybinds — every key in one list | Waypoints — saved places |
+| --- | --- | --- |
+| ![Profiles](docs/preview/clickgui-profiles.png) | ![Keybinds](docs/preview/clickgui-keybinds.png) | ![Waypoints](docs/preview/clickgui-waypoints.png) |
 
 ---
 
@@ -59,6 +59,18 @@ fight — plus the quality-of-life modules you actually use.
 - **The information a client should have.** Server Info prints the address and how many players are
   online, Potion Status flashes a red halo around the whole card when any effect has five seconds
   left, and the Module List is a compact right-aligned array of everything you have turned on.
+- **Never lose a spot again.** Waypoints stores named places with their dimension. The HUD chip shows
+  the nearest one with its distance and compass bearing, the **Places** manager copies a chat-ready
+  line with one click, and your last death is marked automatically with the distance back to it.
+- **Know your run.** Session Stats counts playtime and distance walked (teleports are ignored), the
+  Combo Counter keeps a streak alive for four seconds between hits, and the Item Counter tallies the
+  stack that keeps you alive — totems, pearls, gapples, arrows or blocks — and stays hidden at zero.
+- **Portal maths, done.** Nether Coords shows the overworld position divided by eight while you are
+  in the Nether, and the multiplied position while you are in the overworld, so a portal trip does
+  not need a calculator.
+- **Small things that win fights.** Auto Tool swaps to the fastest hotbar tool the moment you swing,
+  Auto Respawn clicks through the death screen, FPS Boost strips clouds, particles and entity
+  shadows, Custom FOV locks a field of view, and Clean HUD hides the vanilla overlay entirely.
 - **Every key in one place.** The **Keys** button in the footer opens a keybind manager that lists all
   modules grouped by category. Click a row, press the new key, and it saves instantly; the small X
   (or Esc) clears a bind. No more opening twenty settings pages to fix one conflict.
@@ -80,7 +92,7 @@ fight — plus the quality-of-life modules you actually use.
 - **Feedback, not noise.** Toggling a module slides in a small card bottom-right; hovering a clipped
   label or a control explains it in a tooltip instead of overlapping the next card.
 - **Lightweight.** Client side only, no background services, no config server; the jar is about
-  1.1 MB, most of it the pre-rendered font atlases.
+  1.2 MB, most of it the pre-rendered font atlases.
 
 ## Modules
 
@@ -88,9 +100,10 @@ fight — plus the quality-of-life modules you actually use.
 | --- | --- | --- | --- |
 | Fullbright | Watermark | Toggle Sprint | Copy Coords |
 | Zoom (hold `C`) | FPS Display | Toggle Sneak | Smooth Camera |
-| No View Bobbing | Coordinates | Auto Jump | |
-| No Hurt Cam | Facing | | Auto Respawn |
-| | Compass Bar | | |
+| No View Bobbing | Coordinates | Auto Jump | Auto Respawn |
+| No Hurt Cam | Nether Coords | | Auto Tool |
+| FPS Boost | Facing | | Clean HUD |
+| Custom FOV | Compass Bar | | |
 | | Target HUD | | |
 | | Server Info | | |
 | | Module List | | |
@@ -101,6 +114,11 @@ fight — plus the quality-of-life modules you actually use.
 | | Keystrokes | | |
 | | Armor Status | | |
 | | Potion Status | | |
+| | Waypoint | | |
+| | Item Counter | | |
+| | Combo Counter | | |
+| | Death Marker | | |
+| | Session Stats | | |
 | | Custom Crosshair | | |
 
 Every module has settings (sliders, switches, modes, keybinds) and remembers them between sessions.
@@ -130,7 +148,9 @@ copy, share or version. HUD positions live in the same file as `hud.<element>.x`
 fractions of the screen, so a dragged layout survives GUI-scale and window-size changes. The accent
 theme is `ui.accent` (index into the palette list), HUD opacity is `ui.hudOpacity`, the overlay size
 multiplier is `ui.hudScale` (0.8–1.45, snapped to 5%) and the toggle notifications switch is
-`ui.toasts`.
+`ui.toasts`. Waypoints are stored as `waypoint.<name>` with their coordinates and dimension, and the
+last death is `death.*`; both stay out of profiles so a PvP setup never carries another world's
+coordinates with it.
 
 Profiles are the same properties file stored under `config/vibecode/profiles/<name>.properties`, so
 they can be copied between installs or into a repository. Save one from **Appearance → Profiles**, or

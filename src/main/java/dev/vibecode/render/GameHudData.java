@@ -14,7 +14,9 @@ import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.util.hit.EntityHitResult;
 import org.lwjgl.glfw.GLFW;
 
@@ -23,6 +25,12 @@ import java.util.List;
 
 /** Supplies live game values to the HUD. */
 public final class GameHudData implements HudData {
+    private static final long COMBO_WINDOW = 4000L;
+
+    private String comboName;
+    private float comboHealth;
+    private int combo;
+    private long comboAt;
 
     @Override
     public int fps() {
@@ -180,11 +188,100 @@ public final class GameHudData implements HudData {
             entity = client.targetedEntity;
         }
         if (!(entity instanceof LivingEntity living) || living == client.player) {
+            expireCombo();
             return null;
         }
-        return new HudData.Target(living.getName().getString(), living.getHealth(),
+        HudData.Target target = new HudData.Target(living.getName().getString(), living.getHealth(),
                 Math.max(1f, living.getMaxHealth()), living.getAbsorptionAmount(),
                 client.player.distanceTo(living), living instanceof PlayerEntity);
+        trackCombo(target);
+        return target;
+    }
+
+    /** Counts a hit whenever the same target loses health, and forgets it after a pause. */
+    private void trackCombo(HudData.Target target) {
+        long now = System.currentTimeMillis();
+        if (!target.name().equals(comboName)) {
+            comboName = target.name();
+            comboHealth = target.health();
+            combo = 0;
+        } else if (target.health() < comboHealth - 0.05f) {
+            combo++;
+            comboAt = now;
+        }
+        comboHealth = target.health();
+        if (now - comboAt > COMBO_WINDOW) {
+            combo = 0;
+        }
+    }
+
+    private void expireCombo() {
+        if (System.currentTimeMillis() - comboAt > COMBO_WINDOW) {
+            combo = 0;
+        }
+    }
+
+    @Override
+    public int combo() {
+        return System.currentTimeMillis() - comboAt <= COMBO_WINDOW ? combo : 0;
+    }
+
+    @Override
+    public int itemCount(String mode) {
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        if (player == null) {
+            return 0;
+        }
+        int count = 0;
+        for (ItemStack stack : player.getInventory().getMainStacks()) {
+            if (matches(stack, mode)) {
+                count += stack.getCount();
+            }
+        }
+        ItemStack offhand = player.getOffHandStack();
+        if (matches(offhand, mode)) {
+            count += offhand.getCount();
+        }
+        return count;
+    }
+
+    private static boolean matches(ItemStack stack, String mode) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        return switch (mode) {
+            case "Totems" -> stack.isOf(Items.TOTEM_OF_UNDYING);
+            case "Pearls" -> stack.isOf(Items.ENDER_PEARL);
+            case "Gapples" -> stack.isOf(Items.GOLDEN_APPLE) || stack.isOf(Items.ENCHANTED_GOLDEN_APPLE);
+            case "Arrows" -> stack.isOf(Items.ARROW) || stack.isOf(Items.SPECTRAL_ARROW)
+                    || stack.isOf(Items.TIPPED_ARROW);
+            case "Blocks" -> stack.getItem() instanceof BlockItem;
+            default -> false;
+        };
+    }
+
+    @Override
+    public HudData.Death death() {
+        if (!DeathTracker.has()) {
+            return null;
+        }
+        return new HudData.Death(DeathTracker.x(), DeathTracker.y(), DeathTracker.z(), DeathTracker.dimension());
+    }
+
+    @Override
+    public int sessionSeconds() {
+        return SessionTracker.seconds();
+    }
+
+    @Override
+    public double sessionMeters() {
+        return SessionTracker.meters();
+    }
+
+    @Override
+    public String dimension() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        return client.world == null ? "overworld" : client.world.getRegistryKey().getValue().getPath();
     }
 
     @Override

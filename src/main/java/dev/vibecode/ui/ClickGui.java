@@ -49,6 +49,9 @@ public final class ClickGui {
     private boolean appearance;
     private boolean profiles;
     private boolean keybinds;
+    private boolean waypointsPage;
+    private String waypointName = "";
+    private boolean waypointFocused;
     private String profileName = "";
     private boolean profileFocused;
     private String profileFlash;
@@ -99,6 +102,9 @@ public final class ClickGui {
         appearance = false;
         profiles = false;
         keybinds = false;
+        waypointsPage = false;
+        waypointName = "";
+        waypointFocused = false;
         profileFocused = false;
         profileName = "";
         setHudEditor(false);
@@ -110,6 +116,8 @@ public final class ClickGui {
         profileFocused = false;
         profiles = false;
         keybinds = false;
+        waypointsPage = false;
+        waypointFocused = false;
         listeningModule = null;
         listeningSetting = null;
         dragging = null;
@@ -129,6 +137,8 @@ public final class ClickGui {
             appearance = false;
             profiles = false;
             keybinds = false;
+            waypointsPage = false;
+            waypointFocused = false;
             profileFocused = false;
         }
     }
@@ -155,6 +165,18 @@ public final class ClickGui {
         if (keyCode == 256 && keybinds) {
             keybinds = false;
             listeningModule = null;
+            return true;
+        }
+        if (keyCode == 257 && waypointsPage && waypointFocused) {
+            addWaypoint();
+            return true;
+        }
+        if (keyCode == 256 && waypointsPage) {
+            if (waypointFocused) {
+                waypointFocused = false;
+            } else {
+                waypointsPage = false;
+            }
             return true;
         }
         if (keyCode == 257 && profiles && profileFocused) {
@@ -185,6 +207,13 @@ public final class ClickGui {
     }
 
     public boolean charTyped(char chr) {
+        if (waypointFocused) {
+            boolean allowed = Character.isLetterOrDigit(chr) || chr == ' ' || chr == '-' || chr == '_';
+            if (allowed && waypointName.length() < 18) {
+                waypointName += chr;
+            }
+            return true;
+        }
         if (profileFocused) {
             boolean allowed = Character.isLetterOrDigit(chr) || chr == ' ' || chr == '-' || chr == '_';
             if (allowed && profileName.length() < 18) {
@@ -203,6 +232,12 @@ public final class ClickGui {
     }
 
     public boolean backspace() {
+        if (waypointFocused) {
+            if (!waypointName.isEmpty()) {
+                waypointName = waypointName.substring(0, waypointName.length() - 1);
+            }
+            return true;
+        }
         if (profileFocused) {
             if (profileName.isEmpty()) {
                 return true;
@@ -224,6 +259,8 @@ public final class ClickGui {
         this.appearance = false;
         this.profiles = false;
         this.keybinds = false;
+        this.waypointsPage = false;
+        this.waypointFocused = false;
         if (next != Category.HUD) {
             setHudEditor(false);
         }
@@ -257,6 +294,7 @@ public final class ClickGui {
             this.settingsModule = module;
             this.appearance = false;
             this.profiles = false;
+            this.waypointsPage = false;
         }
     }
 
@@ -265,6 +303,7 @@ public final class ClickGui {
         this.appearance = true;
         this.profiles = false;
         this.keybinds = false;
+        this.waypointsPage = false;
         this.settingsModule = null;
         this.searchFocused = false;
         this.profileFocused = false;
@@ -276,6 +315,7 @@ public final class ClickGui {
         this.profiles = true;
         this.appearance = false;
         this.keybinds = false;
+        this.waypointsPage = false;
         this.settingsModule = null;
         this.searchFocused = false;
         this.profileFocused = false;
@@ -293,6 +333,7 @@ public final class ClickGui {
         this.keybinds = true;
         this.appearance = false;
         this.profiles = false;
+        this.waypointsPage = false;
         this.settingsModule = null;
         this.searchFocused = false;
         this.profileFocused = false;
@@ -301,6 +342,24 @@ public final class ClickGui {
 
     public boolean isKeybinds() {
         return keybinds;
+    }
+
+    /** Opens the waypoint manager, reachable from the footer of every page. */
+    public void openWaypoints() {
+        this.waypointsPage = true;
+        this.appearance = false;
+        this.profiles = false;
+        this.keybinds = false;
+        this.settingsModule = null;
+        this.searchFocused = false;
+        this.waypointFocused = false;
+        this.profileFocused = false;
+        this.waypointName = "";
+        this.scroll = 0;
+    }
+
+    public boolean isWaypoints() {
+        return waypointsPage;
     }
 
     public void mouseScrolled(double amount) {
@@ -380,6 +439,9 @@ public final class ClickGui {
         if (keybinds) {
             return 300f;
         }
+        if (waypointsPage) {
+            return 300f;
+        }
         if (profiles) {
             return 300f;
         }
@@ -401,7 +463,8 @@ public final class ClickGui {
             return Math.max(MIN_H, Math.min(MAX_H, h));
         }
         int rows = Math.max(1, (visibleModules().size() + 1) / 2);
-        float h = GRID_TOP + rows * (CARD_H + CARD_GAP) - CARD_GAP + FOOTER_H;
+        // the extra few pixels keep the last card's rounded border off the footer divider
+        float h = GRID_TOP + rows * (CARD_H + CARD_GAP) - CARD_GAP + FOOTER_H + 4f;
         return Math.max(MIN_H, Math.min(MAX_H, h));
     }
 
@@ -538,7 +601,7 @@ public final class ClickGui {
             float nw = rw - 14;
             float nh = 27;
             boolean active = category == cat && settingsModule == null
-                    && !appearance && !profiles && !keybinds && !hudEditor;
+                    && !appearance && !profiles && !keybinds && !waypointsPage && !hudEditor;
             float hov = animate("nav:" + cat.name(), inside(mx, my, nx, navY, nw, nh), dt);
             if (active) {
                 c.roundRect(nx, navY, nw, nh, 8f, Theme.scaleAlpha(Theme.ACCENT_SOFT, anim));
@@ -560,6 +623,7 @@ public final class ClickGui {
                 category = cat;
                 settingsModule = null;
                 starredOnly = false;
+                waypointsPage = false;
                 searchFocused = false;
                 search = "";
                 scroll = 0;
@@ -580,6 +644,10 @@ public final class ClickGui {
         float cx = px + CONTENT_X;
         if (keybinds) {
             renderKeybinds(c, cx, py, mx, my, anim, dt);
+            return;
+        }
+        if (waypointsPage) {
+            renderWaypoints(c, cx, py, mx, my, anim, dt);
             return;
         }
         if (profiles) {
@@ -716,7 +784,23 @@ public final class ClickGui {
         if (keysHover) {
             tooltip("Keybinds", "Rebind any module from one list", "Click the module, then press a key");
         }
-        c.textRight("Right-click for settings", keysX - 8, footerY + 0.3f, 6.4f, false,
+        float fieldsW = 48f;
+        float fieldsX = keysX - 4 - fieldsW;
+        boolean fieldsHover = inside(mx, my, fieldsX, keysY, fieldsW, 20);
+        float fieldsGlow = animate("footerways", fieldsHover, dt);
+        c.roundRect(fieldsX, keysY, fieldsW, 20, 7f,
+                Theme.scaleAlpha(Theme.lerp(Theme.STROKE_SOFT, Theme.STROKE, fieldsGlow), anim));
+        c.roundRect(fieldsX, keysY, fieldsW, 20, 7f,
+                Theme.scaleAlpha(Theme.lerp(Theme.INPUT, Theme.CARD_HOVER, fieldsGlow), anim));
+        c.icon(Icons.MAP_PIN, fieldsX + 7, keysY + 6, 8f,
+                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_MUTED, Theme.ACCENT, fieldsGlow), anim));
+        c.text("Places", fieldsX + 19, keysY + (20 - c.textHeight(6.4f)) / 2f, 6.4f, true,
+                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, fieldsGlow), anim));
+        hits.add(new Hit(fieldsX, keysY, fieldsW, 20, null, this::openWaypoints));
+        if (fieldsHover) {
+            tooltip("Waypoints", "Saved places, shared in chat", "Add one, click a row to copy");
+        }
+        c.textRight("Right-click for settings", fieldsX - 8, footerY + 0.3f, 6.4f, false,
                 Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
     }
 
@@ -842,6 +926,155 @@ public final class ClickGui {
                 false, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
         c.textRight("Esc clears a bind", cx + CONTENT_W, footerY + 0.3f, 6.4f, false,
                 Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+    }
+
+    private void renderWaypoints(Canvas c, float cx, float cy, double mx, double my, float anim, float dt) {
+        c.text("WAYPOINTS", cx, cy + 17, 9.5f, true, Theme.scaleAlpha(Theme.TEXT, anim));
+        c.text("Saved places, copies on click", cx, cy + 31, 6.4f, false,
+                Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        Waypoints.Pos here = Waypoints.position();
+        String coords = here == null
+                ? "--"
+                : Math.round(here.x()) + ", " + Math.round(here.y()) + ", " + Math.round(here.z());
+        c.textRight(coords, cx + CONTENT_W, cy + 18, 7f, true, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+
+        float inputY = cy + 45f;
+        float addW = 64f;
+        float inputW = CONTENT_W - addW - 6f;
+        boolean inputHover = inside(mx, my, cx, inputY, inputW, 24);
+        float glow = animate("wpinput", inputHover, dt);
+        c.roundRect(cx, inputY, inputW, 24, 7f, Theme.scaleAlpha(waypointFocused
+                ? Theme.ACCENT
+                : Theme.lerp(Theme.STROKE_SOFT, Theme.STROKE, glow), anim));
+        c.roundRect(cx + 1, inputY + 1, inputW - 2, 22, 6f, Theme.scaleAlpha(Theme.INPUT, anim));
+        c.icon(Icons.PLUS, cx + 8, inputY + 8, 8f, Theme.scaleAlpha(Theme.ACCENT, anim));
+        String shown = waypointName.isEmpty() ? "Name this spot" : waypointName;
+        int nameColor = waypointFocused ? Theme.TEXT : (waypointName.isEmpty() ? Theme.TEXT_MUTED : Theme.TEXT_DIM);
+        c.text(c.fit(shown, inputW - 40f, 7f, false), cx + 21, inputY + (24 - c.textHeight(7f)) / 2f, 7f,
+                false, Theme.scaleAlpha(nameColor, anim));
+        if (waypointFocused && (System.currentTimeMillis() / 500L) % 2 == 0) {
+            float caretX = Math.min(cx + inputW - 10f, cx + 21 + c.textWidth(waypointName, 7f, false) + 1.5f);
+            c.roundRect(caretX, inputY + 7, 1.2f, 10, 0.6f, Theme.scaleAlpha(Theme.ACCENT, anim));
+        }
+        hits.add(new Hit(cx, inputY, inputW, 24, null, () -> waypointFocused = true));
+
+        float addX = cx + inputW + 6f;
+        boolean addHover = inside(mx, my, addX, inputY, addW, 24);
+        float addGlow = animate("wpadd", addHover, dt);
+        c.roundRect(addX, inputY, addW, 24, 7f, Theme.scaleAlpha(Theme.lerp(Theme.ACCENT,
+                Theme.TEXT, addGlow * 0.16f), anim));
+        c.icon(Icons.PLUS, addX + 8, inputY + 8, 8f, Theme.scaleAlpha(0xFFFFFFFF, anim));
+        c.text("Add here", addX + 20, inputY + (24 - c.textHeight(6.6f)) / 2f, 6.6f, true,
+                Theme.scaleAlpha(0xFFFFFFFF, anim));
+        hits.add(new Hit(addX, inputY, addW, 24, null, this::addWaypoint));
+        if (addHover) {
+            tooltip("Add waypoint", "Stores your current position", "A name is optional; Enter submits");
+        }
+
+        float listTop = cy + 78f;
+        float footerY = cy + panelH - 26f;
+        float listH = Math.max(24f, footerY - 9f - listTop);
+        List<Waypoints.Point> points = Waypoints.sorted();
+        float total = points.size() * 29f - 4f;
+        float maxScroll = Math.max(0f, total - listH);
+        if (scroll > maxScroll) {
+            scroll = maxScroll;
+        }
+        if (points.isEmpty()) {
+            c.text("No saved places yet", cx, listTop + listH / 2f - 12f, 8f, true,
+                    Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+            c.text(here != null ? "Type a name, then press Add here" : "Join a world to start saving places", cx,
+                    listTop + listH / 2f + 2f, 6.6f, false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        } else {
+            c.pushClip(cx - 2, listTop, CONTENT_W + 6, listH);
+            float rowY = listTop - scroll;
+            for (Waypoints.Point point : points) {
+                if (rowY + 25 > listTop - 1 && rowY < listTop + listH + 1) {
+                    renderWaypointRow(c, cx, rowY, point, mx, my, anim, dt, here, here != null);
+                }
+                rowY += 29f;
+            }
+            c.popClip();
+            if (maxScroll > 0.5f) {
+                float thumbH = Math.max(18f, listH * (listH / total));
+                float thumbY = listTop + (listH - thumbH) * (scroll / maxScroll);
+                c.roundRect(cx + CONTENT_W + 2f, listTop, 2f, listH, 1f,
+                        Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
+                c.roundRect(cx + CONTENT_W + 2f, thumbY, 2f, thumbH, 1f,
+                        Theme.scaleAlpha(Theme.STROKE, anim));
+            }
+        }
+
+        Draw.divider(c, cx, footerY - 7, CONTENT_W, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
+        c.icon(Icons.MAP_PIN, cx, footerY, 7.5f, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        c.text(points.size() + " saved  ·  " + flashText("click a row to copy"), cx + 11, footerY + 0.3f, 6.4f,
+                false, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+        c.textRight("Stored in the config", cx + CONTENT_W, footerY + 0.3f, 6.4f, false,
+                Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+    }
+
+    private void renderWaypointRow(Canvas c, float cx, float rowY, Waypoints.Point point, double mx, double my,
+                                   float anim, float dt, Waypoints.Pos here, boolean editable) {
+        float rowW = CONTENT_W;
+        float rowH = 25f;
+        boolean hovered = inside(mx, my, cx, rowY, rowW, rowH);
+        float hov = animate("wprow:" + point.name(), hovered, dt);
+        c.roundRect(cx, rowY, rowW, rowH, 7f,
+                Theme.scaleAlpha(hovered ? Theme.CARD_HOVER : Theme.CARD, anim));
+        c.icon(Icons.MAP_PIN, cx + 8, rowY + (rowH - 8.5f) / 2f, 8.5f,
+                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_MUTED, Theme.ACCENT, hov), anim));
+        float nameW = Math.min(128f, c.textWidth(point.name(), 7.4f, true));
+        c.text(c.fit(point.name(), 128f, 7.4f, true), cx + 21, rowY + (rowH - c.textHeight(7.4f)) / 2f, 7.4f, true,
+                Theme.scaleAlpha(Theme.TEXT, anim));
+        String coords = Math.round(point.x()) + " " + Math.round(point.y()) + " " + Math.round(point.z());
+        c.text(coords, cx + 31f + nameW, rowY + (rowH - c.textHeight(6.2f)) / 2f, 6.2f, false,
+                Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+        String tail;
+        if (here == null) {
+            tail = "--";
+        } else if (!point.dimension().equals(here.dimension())) {
+            tail = "other world";
+        } else {
+            tail = Waypoints.distanceText(point.distanceTo(here));
+        }
+        float removeW = editable ? 20f : 0f;
+        c.textRight(tail, cx + rowW - 10f - removeW,
+                rowY + (rowH - c.textHeight(6.2f)) / 2f, 6.2f, false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        hits.add(new Hit(cx, rowY, rowW - (editable ? removeW + 4f : 0f), rowH, null,
+                () -> copyWaypoint(point)));
+        if (editable) {
+            float bx = cx + rowW - removeW - 2f;
+            boolean removeHover = inside(mx, my, bx, rowY + 4f, 16f, 17f);
+            c.roundRect(bx, rowY + 4f, 16f, 17f, 5f,
+                    Theme.scaleAlpha(removeHover ? 0xFF2A1A1E : Theme.INPUT, anim));
+            c.icon(Icons.CLOSE, bx + 4.5f, rowY + (rowH - 7f) / 2f, 7f,
+                    Theme.scaleAlpha(removeHover ? Theme.RED : Theme.TEXT_MUTED, anim));
+            hits.add(new Hit(bx, rowY + 4f, 16f, 17f, null, () -> Waypoints.remove(point.name())));
+        }
+        if (hovered) {
+            tooltip(point.name(), coords + " · " + point.dimension(), "Click to copy a shareable line");
+        }
+    }
+
+    private void addWaypoint() {
+        Waypoints.Pos here = Waypoints.position();
+        if (here == null) {
+            flash("Join a world to save places");
+            return;
+        }
+        String name = waypointName.trim().isEmpty() ? "Place " + (Waypoints.count() + 1) : waypointName.trim();
+        if (Waypoints.add(name, here)) {
+            flash("Saved " + Waypoints.clean(name));
+            waypointName = "";
+            waypointFocused = false;
+        } else {
+            flash("Name needs a letter or number");
+        }
+    }
+
+    private void copyWaypoint(Waypoints.Point point) {
+        Waypoints.copy(Waypoints.share(point));
+        flash("Copied " + point.name());
     }
 
     private void renderCard(Canvas c, Module module, float x, float y, float w, double mx, double my,
@@ -1163,7 +1396,8 @@ public final class ClickGui {
         }
 
         float footerY = cy + panelH - 26f;
-        c.text(flashText(), cx, footerY, 6.4f, false, Theme.scaleAlpha(Theme.ACCENT, anim));
+        c.text(flashText("Stored as plain text, easy to share"), cx, footerY, 6.4f, false,
+                Theme.scaleAlpha(Theme.ACCENT, anim));
         c.textRight("config/vibecode/profiles", cx + CONTENT_W, footerY, 6.4f, false,
                 Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
     }
@@ -1196,10 +1430,10 @@ public final class ClickGui {
         profileFlashAt = System.currentTimeMillis();
     }
 
-    private String flashText() {
+    private String flashText(String fallback) {
         if (profileFlash == null || System.currentTimeMillis() - profileFlashAt > 2600L) {
             profileFlash = null;
-            return "Stored as plain text, easy to share";
+            return fallback;
         }
         return profileFlash;
     }

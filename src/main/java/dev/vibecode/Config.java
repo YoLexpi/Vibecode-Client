@@ -3,9 +3,11 @@ package dev.vibecode;
 import dev.vibecode.core.Module;
 import dev.vibecode.core.ModuleManager;
 import dev.vibecode.core.Setting;
+import dev.vibecode.render.DeathTracker;
 import dev.vibecode.ui.Appearance;
 import dev.vibecode.ui.Profiles;
 import dev.vibecode.ui.Theme;
+import dev.vibecode.ui.Waypoints;
 import dev.vibecode.ui.hud.HudLayout;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -49,7 +51,8 @@ public final class Config {
         @Override
         public boolean save(String name) {
             Path path = profilePath(name);
-            return path != null && write(path, capture());
+            // profiles only carry the setup, never the saved places of this world
+            return path != null && write(path, capture(false));
         }
 
         @Override
@@ -59,7 +62,7 @@ public final class Config {
             if (properties == null) {
                 return false;
             }
-            apply(properties, true);
+            apply(properties, true, false);
             markDirty();
             return true;
         }
@@ -92,6 +95,10 @@ public final class Config {
 
     /** Every persisted value, ready to be written or stored as a profile. */
     public static Properties capture() {
+        return capture(true);
+    }
+
+    private static Properties capture(boolean worldData) {
         Properties properties = new Properties();
         properties.setProperty("version", Vibecode.VERSION);
         for (Module module : ModuleManager.all()) {
@@ -106,6 +113,10 @@ public final class Config {
         properties.setProperty("ui.accent", Integer.toString(Theme.paletteIndex()));
         Appearance.save(properties);
         HudLayout.save(properties);
+        if (worldData) {
+            Waypoints.save(properties);
+            DeathTracker.save(properties);
+        }
         return properties;
     }
 
@@ -114,6 +125,10 @@ public final class Config {
      * the startup load still waits for the first tick like it always has.
      */
     public static void apply(Properties properties, boolean runSideEffects) {
+        apply(properties, runSideEffects, true);
+    }
+
+    private static void apply(Properties properties, boolean runSideEffects, boolean worldData) {
         for (Module module : ModuleManager.all()) {
             String favorite = properties.getProperty("module." + module.id() + ".favorite");
             if (favorite != null) {
@@ -144,6 +159,10 @@ public final class Config {
         } catch (NumberFormatException ignored) {
         }
         Vibecode.gui().restoreCategory(properties.getProperty("ui.category", "VISUAL"));
+        if (worldData) {
+            Waypoints.load(properties);
+            DeathTracker.load(properties);
+        }
     }
 
     /**
@@ -171,7 +190,7 @@ public final class Config {
     public static void load() {
         Properties properties = read(PATH);
         if (properties != null) {
-            apply(properties, false);
+            apply(properties, false, true);
         }
     }
 
