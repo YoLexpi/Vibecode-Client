@@ -153,7 +153,11 @@ public class Module {
     }
 
     public void setFavorite(boolean favorite) {
+        if (this.favorite == favorite) {
+            return;
+        }
         this.favorite = favorite;
+        ModuleManager.saveSoon();
     }
 
     public void resetSettings() {

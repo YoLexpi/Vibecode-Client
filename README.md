@@ -22,9 +22,9 @@ fight — plus the quality-of-life modules you actually use.
 | --- | --- |
 | ![HUD category](docs/preview/clickgui-hud.png) | ![HUD](docs/preview/hud.png) |
 
-| HUD editor — drag anything, it stays there |
-| --- |
-| ![HUD editor](docs/preview/hud-editor.png) |
+| HUD editor — drag anything, it stays there | Starred modules |
+| --- | --- |
+| ![HUD editor](docs/preview/hud-editor.png) | ![Starred](docs/preview/clickgui-starred.png) |
 
 ---
 
@@ -36,8 +36,10 @@ fight — plus the quality-of-life modules you actually use.
   corners, no shader hacks.
 - **No text overflow.** Every label is measured against its own box and truncated with an ellipsis,
   so module names and descriptions always stay inside their cards.
-- **A HUD you can move.** Open the HUD category, press **Edit HUD** and drag any element. Edges snap,
+- **A HUD you can move.** Open the HUD category, press the drag icon and drag any element. Edges snap,
   positions are saved as screen fractions, and a single click resets the layout.
+- **Star what you use.** Tap the star on a module's settings page and it jumps to the top of its
+  category and into the **Starred** view, one click from the header.
 - **Feedback, not noise.** Toggling a module slides in a small card bottom-right; hovering a clipped
   label or a control explains it in a tooltip instead of overlapping the next card.
 - **Lightweight.** Client side only, no background services, no config server, ~250 KB of jar.
@@ -48,8 +50,9 @@ fight — plus the quality-of-life modules you actually use.
 | --- | --- | --- | --- |
 | Fullbright | Watermark | Toggle Sprint | Copy Coords |
 | Zoom (hold `C`) | FPS Display | Toggle Sneak | Smooth Camera |
-| No View Bobbing | Coordinates | Auto Jump | |
-| No Hurt Cam | CPS Display | | |
+| No View Bobbing | Coordinates | Auto Jump | Copy Coords |
+| No Hurt Cam | Facing | | Auto Respawn |
+| | CPS Display | | |
 | | Ping | | |
 | | Speedometer | | |
 | | World Clock | | |

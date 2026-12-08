@@ -54,6 +54,7 @@ public final class Preview {
         renderClickGui(out, "clickgui-hud.png", 1280, 720, Category.HUD, null, 300, 200);
         renderClickGui(out, "clickgui-settings.png", 1280, 720, Category.VISUAL, "zoom", 380, 260);
         renderClickGui(out, "clickgui-movement.png", 1280, 720, Category.MOVEMENT, null, -1, -1);
+        renderClickGui(out, "clickgui-starred.png", 1280, 720, Category.VISUAL, null, 400, 300, true);
         renderHud(out, "hud.png");
         renderHudEditor(out, "hud-editor.png");
     }
@@ -75,14 +76,19 @@ public final class Preview {
         Module jump = new Module("autojump", "Auto Jump", "Auto step up", Category.MOVEMENT, Icons.ARROW_UP_RIGHT);
         Module copy = new Module("coordscopy", "Copy Coords", "Copy your position", Category.MISC, Icons.MAP_PIN);
         Module smooth = new Module("smoothcamera", "Smooth Camera", "Cinematic damping", Category.MISC, Icons.CLOCK);
+        Module respawn = new Module("autorespawn", "Auto Respawn", "Respawns instantly", Category.MISC, Icons.HEART);
 
-        Module[] modules = {fullbright, zoom, nobob, nohurt, sprint, sneak, jump, copy, smooth};
+        zoom.setFavorite(true);
+        sprint.setFavorite(true);
+
+        Module[] modules = {fullbright, zoom, nobob, nohurt, sprint, sneak, jump, copy, smooth, respawn};
         for (Module module : modules) {
             ModuleManager.register(module);
         }
         ModuleManager.register(hud("watermark", "Watermark", "Vibecode badge", Icons.SPARKLE));
         ModuleManager.register(hud("fps", "FPS Display", "Frames per second", Icons.BOLT));
-        ModuleManager.register(hud("coordinates", "Coordinates", "Your position", Icons.COMPASS));
+        ModuleManager.register(hud("coordinates", "Coordinates", "Your position", Icons.MAP_PIN));
+        ModuleManager.register(hud("facing", "Facing", "Compass direction", Icons.COMPASS));
         ModuleManager.register(hud("cps", "CPS Display", "Clicks per second", Icons.MOUSE));
         ModuleManager.register(hud("ping", "Ping", "Server latency", Icons.WIFI));
         ModuleManager.register(hud("speed", "Speedometer", "Horizontal blocks per second", Icons.ARROW_UP_RIGHT));
@@ -95,6 +101,7 @@ public final class Preview {
         crosshair.addSetting(new NumberSetting("gap", "Gap", 2.0, 0.0, 6.0, 0.5));
         crosshair.addSetting(new NumberSetting("thickness", "Thickness", 1.0, 0.5, 3.0, 0.5));
         crosshair.setEnabledSilently(true);
+        crosshair.setFavorite(true);
         ModuleManager.register(crosshair);
     }
 
@@ -106,6 +113,11 @@ public final class Preview {
 
     static void renderClickGui(File out, String name, int w, int h, Category category, String settingsFor,
                                double mouseX, double mouseY) throws Exception {
+        renderClickGui(out, name, w, h, category, settingsFor, mouseX, mouseY, false);
+    }
+
+    static void renderClickGui(File out, String name, int w, int h, Category category, String settingsFor,
+                               double mouseX, double mouseY, boolean starred) throws Exception {
         // settle every animation on a scratch buffer first, then paint one clean frame
         BufferedImage scratch = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         Graphics2D sg = scratch.createGraphics();
@@ -120,6 +132,9 @@ public final class Preview {
         gui.selectCategory(category);
         if (settingsFor != null) {
             gui.openSettings(settingsFor);
+        }
+        if (starred) {
+            gui.setStarredOnly(true);
         }
         for (int i = 0; i < 14; i++) {
             gui.render(warmup, w / 2, h / 2, mouseX, mouseY, 0.05f);
@@ -230,6 +245,11 @@ public final class Preview {
         @Override
         public long worldTime() {
             return 6200L;
+        }
+
+        @Override
+        public float yaw() {
+            return 180f;
         }
 
         @Override

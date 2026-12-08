@@ -24,6 +24,9 @@ public interface HudData {
     /** World time of day in ticks (0..24000, dawn at 0). */
     long worldTime();
 
+    /** Horizontal look direction in degrees (0 = south, 90 = west). */
+    float yaw();
+
     boolean keyDown(int glfwKey);
 
     /** Four armour slots (helmet first) followed by the held item; nulls allowed. */

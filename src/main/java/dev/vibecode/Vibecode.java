@@ -7,6 +7,7 @@ import dev.vibecode.core.Module;
 import dev.vibecode.core.ModuleManager;
 import dev.vibecode.gui.VibecodeScreen;
 import dev.vibecode.modules.AutoJump;
+import dev.vibecode.modules.AutoRespawn;
 import dev.vibecode.modules.CoordsCopy;
 import dev.vibecode.modules.Crosshair;
 import dev.vibecode.modules.Fullbright;
@@ -41,7 +42,7 @@ import java.util.Map;
 
 public final class Vibecode implements ClientModInitializer {
     public static final String NAME = "Vibecode";
-    public static final String VERSION = "1.0.0";
+    public static final String VERSION = "1.1.0";
     public static final Logger LOGGER = LoggerFactory.getLogger(NAME);
 
     private static final ClickGui GUI = new ClickGui();
@@ -100,7 +101,8 @@ public final class Vibecode implements ClientModInitializer {
         // HUD elements, on by default so the overlay looks right on first launch
         register(new HudModule("watermark", "Watermark", "Vibecode badge", Icons.SPARKLE), true);
         register(new HudModule("fps", "FPS Display", "Frames per second", Icons.BOLT), true);
-        register(new HudModule("coordinates", "Coordinates", "Your position", Icons.COMPASS), true);
+        register(new HudModule("coordinates", "Coordinates", "Your position", Icons.MAP_PIN), true);
+        register(new HudModule("facing", "Facing", "Compass direction", Icons.COMPASS), true);
         register(new HudModule("cps", "CPS Display", "Clicks per second", Icons.MOUSE), true);
         register(new HudModule("ping", "Ping", "Server latency", Icons.WIFI), true);
         register(new HudModule("speed", "Speedometer", "Horizontal blocks per second", Icons.ARROW_UP_RIGHT), true);
@@ -116,6 +118,7 @@ public final class Vibecode implements ClientModInitializer {
 
         ModuleManager.register(new CoordsCopy());
         ModuleManager.register(new SmoothCamera());
+        ModuleManager.register(new AutoRespawn());
     }
 
     private static void register(Module module, boolean enabled) {

@@ -35,10 +35,12 @@ public final class Config {
         for (Module module : ModuleManager.all()) {
             properties.setProperty("module." + module.id() + ".enabled", Boolean.toString(module.isEnabled()));
             properties.setProperty("module." + module.id() + ".key", Integer.toString(module.key()));
+            properties.setProperty("module." + module.id() + ".favorite", Boolean.toString(module.isFavorite()));
             for (Setting setting : module.settings()) {
                 properties.setProperty("module." + module.id() + ".setting." + setting.id(), setting.serialize());
             }
         }
+        properties.setProperty("ui.category", Vibecode.gui().categoryName());
         HudLayout.save(properties);
         try {
             Files.createDirectories(PATH.getParent());
@@ -66,6 +68,10 @@ public final class Config {
             if (enabled != null) {
                 module.setEnabledSilently(Boolean.parseBoolean(enabled));
             }
+            String favorite = properties.getProperty("module." + module.id() + ".favorite");
+            if (favorite != null) {
+                module.setFavorite(Boolean.parseBoolean(favorite));
+            }
             String key = properties.getProperty("module." + module.id() + ".key");
             if (key != null) {
                 try {
@@ -81,6 +87,7 @@ public final class Config {
             }
         }
         HudLayout.load(properties);
+        Vibecode.gui().restoreCategory(properties.getProperty("ui.category", "VISUAL"));
     }
 
     public static boolean exists() {

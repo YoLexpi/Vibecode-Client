@@ -59,6 +59,11 @@ public final class Hud {
         if (on("coordinates")) {
             colY = stack(c, "coordinates", colX, colY, screenW, screenH, data);
         }
+        if (on("facing")) {
+            Seg[] segs = {new Seg(facing(data.yaw()), 7.4f, true, Theme.TEXT),
+                    new Seg(" FACING", 6.2f, false, Theme.TEXT_MUTED)};
+            colY = stack(c, "facing", colX, colY, screenW, screenH, Icons.COMPASS, Theme.GREEN, segs);
+        }
         if (on("cps")) {
             Seg[] segs = {new Seg(String.valueOf(data.cpsLeft()), 7.4f, true, Theme.TEXT),
                     new Seg("  |  ", 6.4f, false, Theme.TEXT_MUTED),
@@ -117,6 +122,16 @@ public final class Hud {
         return Theme.RED;
     }
 
+    /** Yaw to a compass point: 0 degrees looks south, 90 west. */
+    private static String facing(float yaw) {
+        String[] names = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
+        int index = Math.round(yaw / 45f) % 8;
+        if (index < 0) {
+            index += 8;
+        }
+        return names[index];
+    }
+
     /** 0 = dawn, so the day starts at 06:00 like vanilla. */
     private static String worldClock(long time) {
         long ticks = ((time % 24000L) + 24000L) % 24000L;
@@ -166,7 +181,7 @@ public final class Hud {
     // ---- elements ---------------------------------------------------------
 
     private float watermarkWidth(Canvas c) {
-        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.0", 6.2f, false) + 9;
+        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.1", 6.2f, false) + 9;
     }
 
     private float watermark(Canvas c, float x, float y) {
@@ -180,7 +195,7 @@ public final class Hud {
         c.text("V", x + 8 + (12 - c.textWidth("V", 8f, true)) / 2f, y + 4 + (12 - c.textHeight(8f)) / 2f - 0.5f,
                 8f, true, 0xFFFFFFFF);
         c.text("VIBECODE", x + 26, y + (h - c.textHeight(8.4f)) / 2f, 8.4f, true, Theme.TEXT);
-        c.text("1.0", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
+        c.text("1.1", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
         return h;
     }
 

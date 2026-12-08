@@ -74,6 +74,12 @@ public final class GameHudData implements HudData {
     }
 
     @Override
+    public float yaw() {
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        return player == null ? 0f : player.getYaw();
+    }
+
+    @Override
     public boolean keyDown(int glfwKey) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.getWindow() == null) {

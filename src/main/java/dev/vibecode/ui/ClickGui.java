@@ -43,6 +43,7 @@ public final class ClickGui {
     private boolean searchFocused;
     private float scroll;
     private boolean hudEditor;
+    private boolean starredOnly;
 
     private String tipTitle;
     private String tipBody;
@@ -65,7 +66,10 @@ public final class ClickGui {
     private float searchW;
     private float searchH;
 
-    private record Hit(float x, float y, float w, float h, Consumer<Float> onPress, Runnable onClick) {
+    private record Hit(float x, float y, float w, float h, Consumer<Float> onPress, Runnable onClick, int button) {
+        Hit(float x, float y, float w, float h, Consumer<Float> onPress, Runnable onClick) {
+            this(x, y, w, h, onPress, onClick, 0);
+        }
     }
 
     // ---- state ------------------------------------------------------------
@@ -161,8 +165,31 @@ public final class ClickGui {
     public void selectCategory(Category next) {
         this.category = next;
         this.settingsModule = null;
+        this.starredOnly = false;
         if (next != Category.HUD) {
             setHudEditor(false);
+        }
+    }
+
+    public boolean isStarredOnly() {
+        return starredOnly;
+    }
+
+    public void setStarredOnly(boolean value) {
+        starredOnly = value;
+        settingsModule = null;
+        scroll = 0;
+    }
+
+    public String categoryName() {
+        return category.name();
+    }
+
+    /** Restores the tab from the config without clearing anything else. */
+    public void restoreCategory(String name) {
+        try {
+            category = Category.valueOf(name.trim().toUpperCase(java.util.Locale.ROOT));
+        } catch (RuntimeException ignored) {
         }
     }
 
@@ -197,6 +224,9 @@ public final class ClickGui {
             return false;
         }
         for (Hit hit : hits) {
+            if (hit.button != -1 && hit.button != button) {
+                continue;
+            }
             if (mouseX >= hit.x && mouseX <= hit.x + hit.w && mouseY >= hit.y && mouseY <= hit.y + hit.h) {
                 if (hit.onClick != null) {
                     hit.onClick.run();
@@ -225,10 +255,17 @@ public final class ClickGui {
     // ---- layout -----------------------------------------------------------
 
     private List<Module> visibleModules() {
-        if (!search.isEmpty() || searchFocused) {
-            return ModuleManager.search(search);
+        boolean searching = !search.isEmpty() || searchFocused;
+        List<Module> modules = searching ? ModuleManager.search(search)
+                : starredOnly ? ModuleManager.all()
+                : ModuleManager.byCategory(category);
+        if (starredOnly) {
+            modules.removeIf(module -> !module.isFavorite());
+        } else {
+            // starred modules float to the top, everything else keeps its order
+            modules.sort((a, b) -> Boolean.compare(b.isFavorite(), a.isFavorite()));
         }
-        return ModuleManager.byCategory(category);
+        return modules;
     }
 
     private float desiredHeight() {
@@ -404,6 +441,7 @@ public final class ClickGui {
             hits.add(new Hit(nx, navY, nw, nh, null, () -> {
                 category = cat;
                 settingsModule = null;
+                starredOnly = false;
                 searchFocused = false;
                 search = "";
                 scroll = 0;
@@ -429,7 +467,7 @@ public final class ClickGui {
 
         List<Module> modules = visibleModules();
         boolean searching = !search.isEmpty() || searchFocused;
-        String title = searching ? "Search" : category.label;
+        String title = searching ? "Search" : starredOnly ? "Starred" : category.label;
         c.text(title, cx, py + 15, 12f, true, Theme.scaleAlpha(Theme.TEXT, anim));
         String subtitle = modules.size() + (modules.size() == 1 ? " module" : " modules");
         if (!searching) {
@@ -464,39 +502,37 @@ public final class ClickGui {
                 Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.RED, ch), anim));
         hits.add(new Hit(closeX, searchY, closeSize, closeSize, null, this::close));
 
-        if (!searching && category == Category.HUD) {
-            float bw = 80f;
-            float bh = closeSize;
-            float bx = searchX - bw - 8f;
-            boolean editing = hudEditor;
-            float ehov = animate("hudedit", inside(mx, my, bx, searchY, bw, bh), dt);
-            c.roundRect(bx, searchY, bw, bh, 8f, Theme.scaleAlpha(editing ? Theme.ACCENT_OUTLINE
-                    : Theme.lerp(Theme.INPUT, Theme.STROKE, ehov), anim));
-            c.roundRect(bx + 1, searchY + 1, bw - 2, bh - 2, 7.5f,
-                    Theme.scaleAlpha(editing ? Theme.ACCENT_SOFT : Theme.lerp(Theme.INPUT, Theme.INPUT_HOVER, ehov), anim));
-            c.icon(Icons.DRAG, bx + 9, searchY + (bh - 9f) / 2f, 9f,
-                    Theme.scaleAlpha(editing ? Theme.ACCENT : Theme.lerp(Theme.TEXT_MUTED, Theme.TEXT, ehov), anim));
-            c.text(editing ? "Editing" : "Edit HUD", bx + 22, searchY + (bh - c.textHeight(6.8f)) / 2f, 6.8f,
-                    true, Theme.scaleAlpha(editing ? Theme.TEXT : Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, ehov), anim));
-            hits.add(new Hit(bx, searchY, bw, bh, null, () -> setHudEditor(!hudEditor)));
-            if (ehov > 0.4f && !editing) {
+        float iconBtn = 22f;
+        float starX = searchX - 6f - iconBtn;
+        headerButton(c, starX, searchY, iconBtn, Icons.STAR, starredOnly, "starred", mx, my, anim, dt,
+                () -> starredOnly = !starredOnly);
+        if (inside(mx, my, starX, searchY, iconBtn, iconBtn)) {
+            tooltip(starredOnly ? "Showing starred" : "Show starred only",
+                    "Star a module from its settings page", "Right-click any card to open settings");
+        }
+        if (category == Category.HUD) {
+            float dragX = starX - 6f - iconBtn;
+            headerButton(c, dragX, searchY, iconBtn, Icons.DRAG, hudEditor, "hudedit", mx, my, anim, dt,
+                    () -> setHudEditor(!hudEditor));
+            if (inside(mx, my, dragX, searchY, iconBtn, iconBtn)) {
                 tooltip("HUD Editor", "Drag any element where you want it", "Positions save automatically");
             }
         }
 
         float gridTop = py + GRID_TOP;
-        float gridHeight = panelH - GRID_TOP - FOOTER_H + 6;
+        float gridHeight = panelH - GRID_TOP - FOOTER_H - 3;
         c.pushClip(cx - 2, gridTop, CONTENT_W + 4, gridHeight);
         float cardW = (CONTENT_W - CARD_GAP) / 2f;
         float contentHeight = (float) Math.ceil(modules.size() / 2f) * (CARD_H + CARD_GAP) - CARD_GAP;
         float maxScroll = Math.max(0, contentHeight - gridHeight);
         scroll = Math.min(scroll, maxScroll);
         if (modules.isEmpty()) {
-            c.icon(Icons.SEARCH, cx + CONTENT_W / 2f - 9, gridTop + 30, 18, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
-            c.textCentered("No modules found", cx + CONTENT_W / 2f, gridTop + 54, 8f, true,
-                    Theme.scaleAlpha(Theme.TEXT_DIM, anim));
-            c.textCentered("Try a different search", cx + CONTENT_W / 2f, gridTop + 66, 6.5f, false,
+            c.icon(starredOnly ? Icons.STAR : Icons.SEARCH, cx + CONTENT_W / 2f - 9, gridTop + 30, 18,
                     Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+            c.textCentered(starredOnly ? "Nothing starred yet" : "No modules found",
+                    cx + CONTENT_W / 2f, gridTop + 54, 8f, true, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+            c.textCentered(starredOnly ? "Right-click a card, then tap the star" : "Try a different search",
+                    cx + CONTENT_W / 2f, gridTop + 66, 6.5f, false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
         }
         for (int i = 0; i < modules.size(); i++) {
             Module module = modules.get(i);
@@ -508,6 +544,15 @@ public final class ClickGui {
             renderCard(c, module, cardX, cardY, cardW, mx, my, anim, dt);
         }
         c.popClip();
+
+        if (maxScroll > 0.5f) {
+            float trackX = cx + CONTENT_W + 2f;
+            float trackH = gridHeight;
+            float thumbH = Math.max(18f, trackH * (trackH / (trackH + maxScroll)));
+            float thumbY = gridTop + (trackH - thumbH) * (scroll / maxScroll);
+            c.roundRect(trackX, gridTop, 2f, trackH, 1f, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
+            c.roundRect(trackX, thumbY, 2f, thumbH, 1f, Theme.scaleAlpha(Theme.STROKE, anim));
+        }
 
         float footerY = py + panelH - 26;
         Draw.divider(c, cx, footerY - 7, CONTENT_W, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
@@ -569,11 +614,17 @@ public final class ClickGui {
                 scroll = 0;
             }));
         }
-        hits.add(new Hit(x, y, w, CARD_H, null, module::toggle));
+        hits.add(new Hit(x, y, w, CARD_H, null, module::toggle, 0));
+        if (module.hasSettings()) {
+            hits.add(new Hit(x, y, w, CARD_H, null, () -> {
+                settingsModule = module;
+                scroll = 0;
+            }, 2));
+        }
 
         if (hovered && clipped) {
             tooltip(module.name(), module.description(),
-                    module.hasSettings() ? "Click to toggle | gear for settings" : "Click to toggle");
+                    module.hasSettings() ? "Left-click toggles | right-click settings" : "Left-click toggles");
         } else if (module.hasSettings() && inside(mx, my, toggleX - 16, y + 11, 14, 14)) {
             tooltip("Settings", module.name() + " options", "Opens the settings page");
         }
@@ -599,6 +650,20 @@ public final class ClickGui {
         float pillW = 48;
         float pillX = cx + CONTENT_W - pillW;
         float pillY = cy + 13;
+        float favSize = 19f;
+        float favX = pillX - 6f - favSize;
+        boolean fav = module.isFavorite();
+        float favHov = animate("fav:" + module.id(), inside(mx, my, favX, pillY, favSize, favSize), dt);
+        c.roundRect(favX, pillY, favSize, favSize, 7f, Theme.scaleAlpha(fav ? Theme.ACCENT_OUTLINE
+                : Theme.lerp(Theme.INPUT, Theme.STROKE, favHov), anim));
+        c.roundRect(favX + 1, pillY + 1, favSize - 2, favSize - 2, 6.5f,
+                Theme.scaleAlpha(fav ? Theme.ACCENT_SOFT : Theme.lerp(Theme.INPUT, Theme.INPUT_HOVER, favHov), anim));
+        c.icon(Icons.STAR, favX + 4.75f, pillY + 4.75f, 9.5f,
+                Theme.scaleAlpha(fav ? Theme.ACCENT : Theme.lerp(Theme.TEXT_MUTED, Theme.TEXT, favHov), anim));
+        hits.add(new Hit(favX, pillY, favSize, favSize, null, () -> module.setFavorite(!module.isFavorite())));
+        if (favHov > 0.4f) {
+            tooltip(fav ? "Starred" : "Star this module", "Pins it to the top and to the Starred view", null);
+        }
         Draw.pill(c, pillX, pillY, pillW, 19, module.isEnabled() ? "On" : "Off", 7f, true, module.isEnabled());
         hits.add(new Hit(pillX, pillY, pillW, 19, null, module::toggle));
 
@@ -736,6 +801,19 @@ public final class ClickGui {
         float value = current + ((target ? 1f : 0f) - current) * Math.min(1f, dt * 18f);
         hover.put(key, value);
         return value;
+    }
+
+    /** Compact square icon button used in the content header. */
+    private void headerButton(Canvas c, float x, float y, float size, char icon, boolean active, String key,
+                              double mx, double my, float anim, float dt, Runnable action) {
+        float hov = animate(key, inside(mx, my, x, y, size, size), dt);
+        c.roundRect(x, y, size, size, 8f, Theme.scaleAlpha(active ? Theme.ACCENT_OUTLINE
+                : Theme.lerp(Theme.INPUT, Theme.STROKE, hov), anim));
+        c.roundRect(x + 1, y + 1, size - 2, size - 2, 7.5f, Theme.scaleAlpha(active ? Theme.ACCENT_SOFT
+                : Theme.lerp(Theme.INPUT, Theme.INPUT_HOVER, hov), anim));
+        c.icon(icon, x + (size - 12.5f) / 2f, y + (size - 12.5f) / 2f, 12.5f,
+                Theme.scaleAlpha(active ? Theme.ACCENT : Theme.lerp(Theme.TEXT_MUTED, Theme.TEXT, hov), anim));
+        hits.add(new Hit(x, y, size, size, null, action));
     }
 
     private static boolean inside(double mx, double my, float x, float y, float w, float h) {
