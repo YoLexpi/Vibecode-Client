@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "vibecode",
+  "version": "${version}",
+  "name": "Vibecode",
+  "description": "A modern, lightweight client for Minecraft built around a clean rounded interface, smooth fonts and quality-of-life modules.",
+  "authors": [
+    "Vibecode"
+  ],
+  "contact": {
+    "homepage": "https://github.com/YoLexpi/Vibecode-Client",
+    "sources": "https://github.com/YoLexpi/Vibecode-Client"
+  },
+  "license": "MIT",
+  "icon": "assets/vibecode/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.vibecode.Vibecode"
+    ]
+  },
+  "mixins": [
+    "vibecode.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

@@ -1,0 +1,202 @@
+package dev.vibecode;
+
+import dev.vibecode.core.Category;
+import dev.vibecode.core.HudModule;
+import dev.vibecode.core.Icons;
+import dev.vibecode.core.Module;
+import dev.vibecode.core.ModuleManager;
+import dev.vibecode.gui.VibecodeScreen;
+import dev.vibecode.modules.AutoJump;
+import dev.vibecode.modules.CoordsCopy;
+import dev.vibecode.modules.Crosshair;
+import dev.vibecode.modules.Fullbright;
+import dev.vibecode.modules.NoBobbing;
+import dev.vibecode.modules.NoHurtCam;
+import dev.vibecode.modules.SmoothCamera;
+import dev.vibecode.modules.ToggleSneak;
+import dev.vibecode.modules.ToggleSprint;
+import dev.vibecode.modules.Zoom;
+import dev.vibecode.render.GameHudData;
+import dev.vibecode.render.McCanvas;
+import dev.vibecode.ui.ClickGui;
+import dev.vibecode.ui.UiFont;
+import dev.vibecode.ui.hud.Hud;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.util.Identifier;
+import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
+
+public final class Vibecode implements ClientModInitializer {
+    public static final String NAME = "Vibecode";
+    public static final String VERSION = "1.0.0";
+    public static final Logger LOGGER = LoggerFactory.getLogger(NAME);
+
+    private static final ClickGui GUI = new ClickGui();
+    private static final Hud HUD = new Hud();
+    private static final GameHudData HUD_DATA = new GameHudData();
+    private static final Map<String, KeyBinding> MODULE_KEYS = new HashMap<>();
+    private static final Map<String, Integer> BOUND_CODES = new HashMap<>();
+
+    private static KeyBinding menuKey;
+    private static KeyBinding.Category keyCategory;
+
+    public static ClickGui gui() {
+        return GUI;
+    }
+
+    @Override
+    public void onInitializeClient() {
+        loadFont();
+        keyCategory = KeyBinding.Category.create(Identifier.of("vibecode", "main"));
+        registerModules();
+        ModuleManager.setSaveHook(Config::markDirty);
+        boolean firstRun = !Config.exists();
+        Config.load();
+        if (firstRun) {
+            Zoom.INSTANCE.setEnabledSilently(true);
+            Crosshair.INSTANCE.setEnabledSilently(true);
+        }
+        for (Module module : ModuleManager.all()) {
+            module.applyLoadedState();
+            registerKeybind(module);
+        }
+
+        menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.vibecode.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, keyCategory));
+
+        ClientTickEvents.END_CLIENT_TICK.register(Vibecode::tick);
+        HudRenderCallback.EVENT.register((context, tickCounter) -> HUD.render(
+                new McCanvas(context), context.getScaledWindowWidth(), context.getScaledWindowHeight(), HUD_DATA));
+
+        LOGGER.info("{} {} ready", NAME, VERSION);
+    }
+
+    private static void registerModules() {
+        ModuleManager.register(new Fullbright());
+        ModuleManager.register(Zoom.INSTANCE);
+        ModuleManager.register(NoBobbing.INSTANCE);
+        ModuleManager.register(NoHurtCam.INSTANCE);
+
+        // HUD elements, on by default so the overlay looks right on first launch
+        register(new HudModule("watermark", "Watermark", "Vibecode badge", Icons.SPARKLE), true);
+        register(new HudModule("fps", "FPS Display", "Frames per second", Icons.BOLT), true);
+        register(new HudModule("coordinates", "Coordinates", "Your position", Icons.COMPASS), true);
+        register(new HudModule("cps", "CPS Display", "Clicks per second", Icons.MOUSE), true);
+        register(new HudModule("ping", "Ping", "Server latency", Icons.WIFI), true);
+        register(new HudModule("keystrokes", "Keystrokes", "Movement keys", Icons.KEYBOARD), true);
+        register(new HudModule("armor", "Armor Status", "Gear durability", Icons.SHIELD), true);
+
+        ModuleManager.register(Crosshair.INSTANCE);
+
+        ModuleManager.register(new ToggleSprint());
+        ModuleManager.register(new ToggleSneak());
+        ModuleManager.register(new AutoJump());
+
+        ModuleManager.register(new CoordsCopy());
+        ModuleManager.register(new SmoothCamera());
+    }
+
+    private static void register(Module module, boolean enabled) {
+        module.setEnabledSilently(enabled);
+        ModuleManager.register(module);
+    }
+
+    private static void registerKeybind(Module module) {
+        int code = module.key() == Module.UNBOUND ? GLFW.GLFW_KEY_UNKNOWN : module.key();
+        KeyBinding binding = new KeyBinding("key.vibecode." + module.id(), InputUtil.Type.KEYSYM, code, keyCategory);
+        KeyBindingHelper.registerKeyBinding(binding);
+        MODULE_KEYS.put(module.id(), binding);
+        BOUND_CODES.put(module.id(), module.key());
+    }
+
+    private static void tick(MinecraftClient client) {
+        if (client.player == null || client.world == null) {
+            return;
+        }
+        if (menuKey.wasPressed()) {
+            if (client.currentScreen == null) {
+                GUI.open();
+                client.setScreen(new VibecodeScreen());
+            } else if (client.currentScreen instanceof VibecodeScreen) {
+                client.currentScreen.close();
+            }
+        }
+
+        for (Module module : ModuleManager.all()) {
+            if (module.key() == Module.UNBOUND) {
+                continue;
+            }
+            KeyBinding binding = binding(module);
+            boolean pressed = binding.wasPressed();
+            if (pressed && module instanceof CoordsCopy copy) {
+                copy.trigger();
+            }
+            if (pressed && !module.isHoldMode()) {
+                module.toggle();
+            }
+        }
+
+        Zoom.INSTANCE.setHeld(isKeyDown(client, Zoom.INSTANCE.key()));
+
+        for (Module module : ModuleManager.all()) {
+            if (module.isEnabled()) {
+                module.onTick();
+            }
+        }
+        Config.saveIfPending();
+    }
+
+    private static boolean isKeyDown(MinecraftClient client, int key) {
+        if (key == Module.UNBOUND || client.getWindow() == null) {
+            return false;
+        }
+        return InputUtil.isKeyPressed(client.getWindow(), key);
+    }
+
+    private static KeyBinding binding(Module module) {
+        KeyBinding binding = MODULE_KEYS.get(module.id());
+        if (binding == null) {
+            int code = module.key() == Module.UNBOUND ? GLFW.GLFW_KEY_UNKNOWN : module.key();
+            binding = new KeyBinding("key.vibecode." + module.id(), InputUtil.Type.KEYSYM, code, keyCategory);
+            KeyBindingHelper.registerKeyBinding(binding);
+            MODULE_KEYS.put(module.id(), binding);
+            BOUND_CODES.put(module.id(), module.key());
+            return binding;
+        }
+        int bound = BOUND_CODES.getOrDefault(module.id(), module.key());
+        if (bound != module.key()) {
+            binding.setBoundKey(InputUtil.Type.KEYSYM.createFromCode(
+                    module.key() == Module.UNBOUND ? GLFW.GLFW_KEY_UNKNOWN : module.key()));
+            BOUND_CODES.put(module.id(), module.key());
+        }
+        return binding;
+    }
+
+    private static void loadFont() {
+        try (InputStream in = Vibecode.class.getResourceAsStream("/assets/vibecode/font/ui_font.txt")) {
+            if (in != null) {
+                UiFont.INSTANCE.load(in);
+            } else {
+                LOGGER.error("Vibecode font atlas metadata missing from the jar");
+            }
+        } catch (Exception e) {
+            LOGGER.error("Failed to load Vibecode font", e);
+        }
+    }
+
+    /** Exposed for the category rail ordering. */
+    public static Category defaultCategory() {
+        return Category.VISUAL;
+    }
+}

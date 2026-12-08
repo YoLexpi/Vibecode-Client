@@ -1,0 +1,93 @@
+package dev.vibecode;
+
+import dev.vibecode.core.Module;
+import dev.vibecode.core.ModuleManager;
+import dev.vibecode.core.Setting;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
+
+/** Plain properties file so users can edit their config by hand. */
+public final class Config {
+    private static final Path PATH = FabricLoader.getInstance().getConfigDir().resolve("vibecode.properties");
+    private static boolean pending;
+
+    public static void markDirty() {
+        pending = true;
+    }
+
+    public static void saveIfPending() {
+        if (pending) {
+            pending = false;
+            save();
+        }
+    }
+
+    public static void save() {
+        Properties properties = new Properties();
+        properties.setProperty("version", Vibecode.VERSION);
+        for (Module module : ModuleManager.all()) {
+            properties.setProperty("module." + module.id() + ".enabled", Boolean.toString(module.isEnabled()));
+            properties.setProperty("module." + module.id() + ".key", Integer.toString(module.key()));
+            for (Setting setting : module.settings()) {
+                properties.setProperty("module." + module.id() + ".setting." + setting.id(), setting.serialize());
+            }
+        }
+        try {
+            Files.createDirectories(PATH.getParent());
+            try (OutputStream out = Files.newOutputStream(PATH)) {
+                properties.store(out, "Vibecode config");
+            }
+        } catch (IOException e) {
+            Vibecode.LOGGER.warn("Could not save Vibecode config", e);
+        }
+    }
+
+    public static void load() {
+        if (!Files.exists(PATH)) {
+            return;
+        }
+        Properties properties = new Properties();
+        try (InputStream in = Files.newInputStream(PATH)) {
+            properties.load(in);
+        } catch (IOException e) {
+            Vibecode.LOGGER.warn("Could not read Vibecode config", e);
+            return;
+        }
+        for (Module module : ModuleManager.all()) {
+            String enabled = properties.getProperty("module." + module.id() + ".enabled");
+            if (enabled != null) {
+                module.setEnabledSilently(Boolean.parseBoolean(enabled));
+            }
+            String key = properties.getProperty("module." + module.id() + ".key");
+            if (key != null) {
+                try {
+                    module.setKey(Integer.parseInt(key.trim()));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            for (Setting setting : module.settings()) {
+                String value = properties.getProperty("module." + module.id() + ".setting." + setting.id());
+                if (value != null) {
+                    setting.deserialize(value);
+                }
+            }
+        }
+    }
+
+    public static boolean exists() {
+        return Files.exists(PATH);
+    }
+
+    public static Path path() {
+        return PATH;
+    }
+
+    private Config() {
+    }
+}

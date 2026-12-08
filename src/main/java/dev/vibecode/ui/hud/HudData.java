@@ -1,0 +1,30 @@
+package dev.vibecode.ui.hud;
+
+import java.util.List;
+
+/** Game values the HUD needs, supplied by the Minecraft layer. */
+public interface HudData {
+    int fps();
+
+    int ping();
+
+    double x();
+
+    double y();
+
+    double z();
+
+    int cpsLeft();
+
+    int cpsRight();
+
+    boolean keyDown(int glfwKey);
+
+    /** Four armour slots (helmet first) followed by the held item; nulls allowed. */
+    List<Object> gear();
+
+    /** Remaining durability of an item stack as 0..1, or -1 when it has none. */
+    float durability(Object stack);
+
+    boolean hasPlayer();
+}

@@ -1,0 +1,101 @@
+package dev.vibecode.render;
+
+import dev.vibecode.ui.hud.HudData;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.ItemStack;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Supplies live game values to the HUD. */
+public final class GameHudData implements HudData {
+
+    @Override
+    public int fps() {
+        return MinecraftClient.getInstance().getCurrentFps();
+    }
+
+    @Override
+    public int ping() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null || client.getNetworkHandler() == null) {
+            return 0;
+        }
+        PlayerListEntry entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+        return entry == null ? 0 : entry.getLatency();
+    }
+
+    @Override
+    public double x() {
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        return player == null ? 0 : player.getX();
+    }
+
+    @Override
+    public double y() {
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        return player == null ? 0 : player.getY();
+    }
+
+    @Override
+    public double z() {
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        return player == null ? 0 : player.getZ();
+    }
+
+    @Override
+    public int cpsLeft() {
+        return ClickTracker.cps(0);
+    }
+
+    @Override
+    public int cpsRight() {
+        return ClickTracker.cps(1);
+    }
+
+    @Override
+    public boolean keyDown(int glfwKey) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.getWindow() == null) {
+            return false;
+        }
+        return InputUtil.isKeyPressed(client.getWindow(), glfwKey);
+    }
+
+    @Override
+    public List<Object> gear() {
+        List<Object> items = new ArrayList<>(5);
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        if (player == null) {
+            return items;
+        }
+        items.add(player.getEquippedStack(EquipmentSlot.HEAD));
+        items.add(player.getEquippedStack(EquipmentSlot.CHEST));
+        items.add(player.getEquippedStack(EquipmentSlot.LEGS));
+        items.add(player.getEquippedStack(EquipmentSlot.FEET));
+        items.add(player.getMainHandStack());
+        return items;
+    }
+
+    @Override
+    public float durability(Object stack) {
+        if (!(stack instanceof ItemStack item) || item.isEmpty() || !item.isDamageable()) {
+            return -1f;
+        }
+        int max = item.getMaxDamage();
+        if (max <= 0) {
+            return -1f;
+        }
+        return Math.max(0f, 1f - (float) item.getDamage() / max);
+    }
+
+    @Override
+    public boolean hasPlayer() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        return client.player != null && client.world != null;
+    }
+}

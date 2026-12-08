@@ -1,0 +1,382 @@
+import dev.vibecode.core.BoolSetting;
+import dev.vibecode.core.Category;
+import dev.vibecode.core.HudModule;
+import dev.vibecode.core.Icons;
+import dev.vibecode.core.ModeSetting;
+import dev.vibecode.core.Module;
+import dev.vibecode.core.ModuleManager;
+import dev.vibecode.core.NumberSetting;
+import dev.vibecode.ui.Canvas;
+import dev.vibecode.ui.ClickGui;
+import dev.vibecode.ui.Theme;
+import dev.vibecode.ui.UiFont;
+import dev.vibecode.ui.hud.Hud;
+import dev.vibecode.ui.hud.HudData;
+
+import javax.imageio.ImageIO;
+import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
+import java.awt.Font;
+import java.awt.GradientPaint;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.FileInputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Renders the real ClickGui / HUD classes to PNG with AWT so the layout can be
+ * reviewed without launching Minecraft. Run via tools/preview.sh.
+ */
+public final class Preview {
+    static final Map<String, BufferedImage> ATLAS = new HashMap<>();
+    static File fontDir;
+
+    public static void main(String[] args) throws Exception {
+        File root = new File(args.length > 0 ? args[0] : ".");
+        File out = new File(root, "docs/preview");
+        out.mkdirs();
+        fontDir = new File(root, "src/main/resources/assets/vibecode/font");
+        try (FileInputStream in = new FileInputStream(new File(fontDir, "ui_font.txt"))) {
+            UiFont.INSTANCE.load(in);
+        }
+
+        register();
+
+        // 1280x720 screen at GUI scale 2 -> 640x360 logical
+        renderClickGui(out, "clickgui-visual.png", 1280, 720, Category.VISUAL, null, -1, -1);
+        renderClickGui(out, "clickgui-hud.png", 1280, 720, Category.HUD, null, 300, 200);
+        renderClickGui(out, "clickgui-settings.png", 1280, 720, Category.VISUAL, "zoom", 380, 260);
+        renderClickGui(out, "clickgui-movement.png", 1280, 720, Category.MOVEMENT, null, -1, -1);
+        renderHud(out, "hud.png");
+    }
+
+    static void register() {
+        Module fullbright = new Module("fullbright", "Fullbright", "See in the dark", Category.VISUAL, Icons.SUN);
+        fullbright.addSetting(new ModeSetting("mode", "Brightness", new String[]{"Max", "Night Vision"}, 0));
+        Module zoom = new Module("zoom", "Zoom", "Smooth hold-to-zoom", Category.VISUAL, Icons.SEARCH);
+        zoom.addSetting(new NumberSetting("factor", "Strength", 4.0, 1.5, 12.0, 0.5, "x"));
+        zoom.addSetting(new BoolSetting("scroll", "Scroll to adjust", true));
+        zoom.setEnabledSilently(true);
+        Module nobob = new Module("nobobbing", "No View Bobbing", "No camera wobble", Category.VISUAL, Icons.EYE);
+        Module nohurt = new Module("nohurtcam", "No Hurt Cam", "No damage shake", Category.VISUAL, Icons.HEART);
+        nohurt.setEnabledSilently(true);
+        Module sprint = new Module("sprint", "Toggle Sprint", "Always sprint", Category.MOVEMENT, Icons.BOLT);
+        sprint.setEnabledSilently(true);
+        Module sneak = new Module("sneak", "Toggle Sneak", "Always sneak", Category.MOVEMENT, Icons.SHIELD);
+        Module jump = new Module("autojump", "Auto Jump", "Auto step up", Category.MOVEMENT, Icons.ARROW_UP_RIGHT);
+        Module copy = new Module("coordscopy", "Copy Coords", "Copy your position", Category.MISC, Icons.MAP_PIN);
+        Module smooth = new Module("smoothcamera", "Smooth Camera", "Cinematic damping", Category.MISC, Icons.CLOCK);
+
+        Module[] modules = {fullbright, zoom, nobob, nohurt, sprint, sneak, jump, copy, smooth};
+        for (Module module : modules) {
+            ModuleManager.register(module);
+        }
+        ModuleManager.register(hud("watermark", "Watermark", "Vibecode badge", Icons.SPARKLE));
+        ModuleManager.register(hud("fps", "FPS Display", "Frames per second", Icons.BOLT));
+        ModuleManager.register(hud("coordinates", "Coordinates", "Your position", Icons.COMPASS));
+        ModuleManager.register(hud("cps", "CPS Display", "Clicks per second", Icons.MOUSE));
+        ModuleManager.register(hud("ping", "Ping", "Server latency", Icons.WIFI));
+        ModuleManager.register(hud("keystrokes", "Keystrokes", "Movement keys", Icons.KEYBOARD));
+        ModuleManager.register(hud("armor", "Armor Status", "Gear durability", Icons.SHIELD));
+        Module crosshair = new Module("crosshair", "Custom Crosshair", "Cleaner crosshair", Category.HUD, Icons.TARGET);
+        crosshair.addSetting(new ModeSetting("style", "Style", new String[]{"Cross", "Dot", "Both"}, 2));
+        crosshair.addSetting(new NumberSetting("size", "Size", 5.0, 3.0, 12.0, 0.5));
+        crosshair.addSetting(new NumberSetting("gap", "Gap", 2.0, 0.0, 6.0, 0.5));
+        crosshair.addSetting(new NumberSetting("thickness", "Thickness", 1.0, 0.5, 3.0, 0.5));
+        crosshair.setEnabledSilently(true);
+        ModuleManager.register(crosshair);
+    }
+
+    static Module hud(String id, String name, String desc, char icon) {
+        Module module = new HudModule(id, name, desc, icon);
+        module.setEnabledSilently(true);
+        return module;
+    }
+
+    static void renderClickGui(File out, String name, int w, int h, Category category, String settingsFor,
+                               double mouseX, double mouseY) throws Exception {
+        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+
+        // fake game background so transparency is readable
+        g.setPaint(new GradientPaint(0, 0, new java.awt.Color(30, 60, 45), w, h, new java.awt.Color(12, 18, 26)));
+        g.fillRect(0, 0, w, h);
+        for (int i = 0; i < 40; i++) {
+            int x = (i * 137) % w;
+            int y = (i * 89) % h;
+            g.setColor(new java.awt.Color(255, 255, 255, 8));
+            g.fillRect(x, y, 90, 60);
+        }
+
+        AwtCanvas canvas = new AwtCanvas(g, 2f);
+        ClickGui gui = new ClickGui();
+        gui.open();
+        // settle animations
+        for (int i = 0; i < 20; i++) {
+            gui.render(canvas, w / 2, h / 2, 0, 0, 0.05f);
+        }
+        gui.selectCategory(category);
+        if (settingsFor != null) {
+            gui.openSettings(settingsFor);
+        }
+        for (int i = 0; i < 12; i++) {
+            gui.render(canvas, w / 2, h / 2, mouseX, mouseY, 0.05f);
+        }
+        g.dispose();
+        ImageIO.write(image, "png", new File(out, name));
+        System.out.println("wrote " + name);
+    }
+
+    static void renderHud(File out, String name) throws Exception {
+        int w = 1280;
+        int h = 720;
+        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+
+        g.setPaint(new GradientPaint(0, 0, new java.awt.Color(96, 150, 214), 0, h, new java.awt.Color(48, 82, 52)));
+        g.fillRect(0, 0, w, h);
+        g.setColor(new java.awt.Color(40, 70, 40));
+        g.fillRect(0, h / 2, w, h / 2);
+        g.setColor(new java.awt.Color(255, 235, 180, 60));
+        g.fillOval(w - 300, -120, 400, 400);
+
+        Hud hud = new Hud();
+        hud.render(new AwtCanvas(g, 2f), w / 2, h / 2, new FakeData());
+        g.dispose();
+        ImageIO.write(image, "png", new File(out, name));
+        System.out.println("wrote " + name);
+    }
+
+    static final class FakeData implements HudData {
+        @Override
+        public int fps() {
+            return 241;
+        }
+
+        @Override
+        public int ping() {
+            return 38;
+        }
+
+        @Override
+        public double x() {
+            return 128.4;
+        }
+
+        @Override
+        public double y() {
+            return 64;
+        }
+
+        @Override
+        public double z() {
+            return -204.7;
+        }
+
+        @Override
+        public int cpsLeft() {
+            return 9;
+        }
+
+        @Override
+        public int cpsRight() {
+            return 4;
+        }
+
+        @Override
+        public boolean keyDown(int glfwKey) {
+            return glfwKey == 87 || glfwKey == 68;
+        }
+
+        @Override
+        public List<Object> gear() {
+            List<Object> list = new ArrayList<>();
+            for (int i = 0; i < 5; i++) {
+                list.add(new Object());
+            }
+            return list;
+        }
+
+        @Override
+        public float durability(Object stack) {
+            return -1f;
+        }
+
+        @Override
+        public boolean hasPlayer() {
+            return true;
+        }
+    }
+
+    /** Canvas implementation drawing with AWT at a fixed GUI scale. */
+    static final class AwtCanvas implements Canvas {
+        private final Graphics2D g;
+        private final float scale;
+        private final java.util.ArrayDeque<java.awt.Shape> clipStack = new java.util.ArrayDeque<>();
+        private final Map<String, BufferedImage> tintCache = new HashMap<>();
+
+        AwtCanvas(Graphics2D g, float scale) {
+            this.g = g;
+            this.scale = scale;
+        }
+
+        private java.awt.Color color(int argb) {
+            return new java.awt.Color((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF, (argb >>> 24) & 0xFF);
+        }
+
+        @Override
+        public void rect(float x, float y, float w, float h, int argb) {
+            g.setColor(color(argb));
+            g.fill(new java.awt.geom.Rectangle2D.Float(x * scale, y * scale, w * scale, h * scale));
+        }
+
+        @Override
+        public void rectGradient(float x, float y, float w, float h, int topArgb, int bottomArgb) {
+            g.setPaint(new GradientPaint(0, y * scale, color(topArgb), 0, (y + h) * scale, color(bottomArgb)));
+            g.fill(new java.awt.geom.Rectangle2D.Float(x * scale, y * scale, w * scale, h * scale));
+        }
+
+        @Override
+        public void roundRect(float x, float y, float w, float h, float radius, int argb) {
+            g.setColor(color(argb));
+            float r = Math.min(radius, Math.min(w, h) / 2f) * 2f;
+            g.fill(new RoundRectangle2D.Float(x * scale, y * scale, w * scale, h * scale, r * scale, r * scale));
+        }
+
+        @Override
+        public void roundRectGradient(float x, float y, float w, float h, float radius, int topArgb, int bottomArgb) {
+            g.setPaint(new GradientPaint(0, y * scale, color(topArgb), 0, (y + h) * scale, color(bottomArgb)));
+            float r = Math.min(radius, Math.min(w, h) / 2f) * 2f;
+            g.fill(new RoundRectangle2D.Float(x * scale, y * scale, w * scale, h * scale, r * scale, r * scale));
+        }
+
+        @Override
+        public void shadow(float x, float y, float w, float h, float radius, int argb, float spread) {
+            int layers = 7;
+            int baseAlpha = (argb >>> 24) & 0xFF;
+            for (int i = layers; i >= 1; i--) {
+                float grow = spread * i / layers;
+                int alpha = (int) (baseAlpha * (1f - (float) i / (layers + 1.2f)) * 0.42f);
+                if (alpha <= 0) {
+                    continue;
+                }
+                roundRect(x - grow, y - grow * 0.35f + grow * 0.5f, w + grow * 2, h + grow * 1.2f, radius + grow,
+                        (alpha << 24) | (argb & 0xFFFFFF));
+            }
+        }
+
+        @Override
+        public void text(String text, float x, float y, float size, boolean semibold, int argb) {
+            UiFont.Face face = UiFont.INSTANCE.face(size, semibold);
+            if (face == null || text == null) {
+                return;
+            }
+            BufferedImage atlas = atlas(face.texture);
+            float faceScale = size / face.size;
+            float baseline = y + face.ascentRatio * size;
+            float pen = x;
+            for (int i = 0; i < text.length(); i++) {
+                int cp = text.codePointAt(i);
+                if (Character.isSupplementaryCodePoint(cp)) {
+                    i++;
+                }
+                UiFont.Glyph glyph = face.glyphs.get(cp);
+                if (glyph == null || glyph.empty()) {
+                    pen += (cp == ' ' ? face.spaceAdvance * 2f : face.spaceAdvance) * faceScale;
+                    continue;
+                }
+                int sx = Math.round(glyph.u0() * face.texWidth);
+                int sy = Math.round(glyph.v0() * face.texHeight);
+                int sw = Math.max(1, Math.round((glyph.u1() - glyph.u0()) * face.texWidth));
+                int sh = Math.max(1, Math.round((glyph.v1() - glyph.v0()) * face.texHeight));
+                if (sx + sw > atlas.getWidth() || sy + sh > atlas.getHeight()) {
+                    continue;
+                }
+                BufferedImage glyphImage = tinted(atlas.getSubimage(sx, sy, sw, sh), argb);
+                float gw = sw * faceScale / 2f * scale;
+                float gh = sh * faceScale / 2f * scale;
+                float gy = (baseline - glyph.top() * faceScale / 2f) * scale;
+                g.drawImage(glyphImage, Math.round(pen * scale), Math.round(gy),
+                        Math.round(gw), Math.round(gh), null);
+                pen += glyph.advance() * faceScale / 2f;
+            }
+        }
+
+        @Override
+        public void icon(char icon, float x, float y, float size, int argb) {
+            text(String.valueOf(icon), x, y, size, false, argb);
+        }
+
+        @Override
+        public float textWidth(String text, float size, boolean semibold) {
+            return UiFont.INSTANCE.width(text, size, semibold);
+        }
+
+        @Override
+        public float textHeight(float size) {
+            UiFont.Face face = UiFont.INSTANCE.face(size, false);
+            return face == null ? size * 1.2f : face.lineHeight * (size / face.size) / 2f;
+        }
+
+        @Override
+        public float ascent(float size) {
+            return UiFont.INSTANCE.ascent(size);
+        }
+
+        @Override
+        public void pushClip(float x, float y, float w, float h) {
+            java.awt.Shape shape = new java.awt.geom.Rectangle2D.Float(x * scale, y * scale, w * scale, h * scale);
+            g.clip(shape);
+            clipStack.push(shape);
+        }
+
+        @Override
+        public void popClip() {
+            if (!clipStack.isEmpty()) {
+                clipStack.pop();
+                g.setClip(null);
+                for (java.awt.Shape shape : clipStack) {
+                    g.clip(shape);
+                }
+            }
+        }
+
+        private BufferedImage atlas(String name) {
+            return ATLAS.computeIfAbsent(name, key -> {
+                try {
+                    return ImageIO.read(new File(fontDir, key));
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+        }
+
+        private BufferedImage tinted(BufferedImage source, int argb) {
+            String key = System.identityHashCode(source) + ":" + argb;
+            return tintCache.computeIfAbsent(key, k -> {
+                BufferedImage tinted = new BufferedImage(source.getWidth(), source.getHeight(),
+                        BufferedImage.TYPE_INT_ARGB);
+                Graphics2D tg = tinted.createGraphics();
+                tg.drawImage(source, 0, 0, null);
+                tg.setComposite(AlphaComposite.SrcIn);
+                tg.setColor(color(argb));
+                tg.fillRect(0, 0, source.getWidth(), source.getHeight());
+                tg.dispose();
+                return tinted;
+            });
+        }
+    }
+
+    private Preview() {
+    }
+}

@@ -1,0 +1,566 @@
+package dev.vibecode.ui;
+
+import dev.vibecode.core.BoolSetting;
+import dev.vibecode.core.Category;
+import dev.vibecode.core.Icons;
+import dev.vibecode.core.ModeSetting;
+import dev.vibecode.core.Module;
+import dev.vibecode.core.ModuleManager;
+import dev.vibecode.core.NumberSetting;
+import dev.vibecode.core.Setting;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * The whole click GUI: rail, module grid and per-module settings.
+ * Engine agnostic (see Canvas) so it can be rendered headlessly for previews.
+ */
+public final class ClickGui {
+    public static final float PANEL_W = 520f;
+    private static final float MIN_H = 212f;
+    private static final float MAX_H = 336f;
+    private static final float RAIL_W = 124f;
+    private static final float RAIL_PAD = 5f;
+    private static final float CONTENT_X = 140f;
+    private static final float CONTENT_W = PANEL_W - CONTENT_X - 16f;
+    private static final float CARD_H = 44f;
+    private static final float CARD_GAP = 8f;
+    private static final float GRID_TOP = 52f;
+    private static final float FOOTER_H = 36f;
+
+    private boolean open;
+    private float openAnim;
+    private float panelH = 240f;
+    private Category category = Category.VISUAL;
+    private Module settingsModule;
+    private String search = "";
+    private boolean searchFocused;
+    private float scroll;
+
+    private final Map<String, Float> hover = new HashMap<>();
+    private NumberSetting dragging;
+    private float dragX;
+    private float dragW;
+    private Module listeningModule;
+    private Setting listeningSetting;
+
+    private final List<Hit> hits = new ArrayList<>();
+    private float panelX;
+    private float panelY;
+    private float searchX;
+    private float searchY;
+    private float searchW;
+    private float searchH;
+
+    private record Hit(float x, float y, float w, float h, Consumer<Float> onPress, Runnable onClick) {
+    }
+
+    // ---- state ------------------------------------------------------------
+
+    public boolean isOpen() {
+        return open;
+    }
+
+    public void open() {
+        open = true;
+        settingsModule = null;
+        search = "";
+        searchFocused = false;
+        scroll = 0;
+    }
+
+    public void close() {
+        open = false;
+        searchFocused = false;
+        listeningModule = null;
+        listeningSetting = null;
+        dragging = null;
+    }
+
+    public void cancelListening() {
+        listeningModule = null;
+        listeningSetting = null;
+    }
+
+    public boolean handleKey(int keyCode) {
+        if (listeningModule != null) {
+            if (keyCode == 256) {
+                listeningModule.setKey(Module.UNBOUND);
+            } else if (keyCode != 261 && keyCode != 340 && keyCode != 344) {
+                listeningModule.setKey(keyCode);
+            }
+            cancelListening();
+            return true;
+        }
+        if (keyCode == 256) {
+            if (settingsModule != null) {
+                settingsModule = null;
+            } else if (searchFocused) {
+                searchFocused = false;
+            } else if (!search.isEmpty()) {
+                search = "";
+            } else {
+                close();
+            }
+            return true;
+        }
+        return false;
+    }
+
+    public boolean charTyped(char chr) {
+        if (!searchFocused) {
+            return false;
+        }
+        if (chr >= 32 && chr < 127 && search.length() < 24) {
+            search += chr;
+            scroll = 0;
+        }
+        return true;
+    }
+
+    public boolean backspace() {
+        if (!searchFocused || search.isEmpty()) {
+            return false;
+        }
+        search = search.substring(0, search.length() - 1);
+        return true;
+    }
+
+    public void selectCategory(Category next) {
+        this.category = next;
+        this.settingsModule = null;
+    }
+
+    public void openSettings(String moduleId) {
+        Module module = ModuleManager.get(moduleId);
+        if (module != null) {
+            this.settingsModule = module;
+        }
+    }
+
+    public void mouseScrolled(double amount) {
+        scroll = Math.max(0, scroll - (float) amount * 20f);
+    }
+
+    public void mouseDragged(double mouseX, double mouseY) {
+        if (dragging != null) {
+            dragging.setFraction((float) ((mouseX - dragX) / dragW));
+        }
+    }
+
+    public void mouseReleased() {
+        dragging = null;
+    }
+
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (!open) {
+            return false;
+        }
+        for (Hit hit : hits) {
+            if (mouseX >= hit.x && mouseX <= hit.x + hit.w && mouseY >= hit.y && mouseY <= hit.y + hit.h) {
+                if (hit.onClick != null) {
+                    hit.onClick.run();
+                }
+                if (hit.onPress != null) {
+                    hit.onPress.accept((float) mouseX);
+                }
+                return true;
+            }
+        }
+        if (mouseX < panelX || mouseX > panelX + PANEL_W || mouseY < panelY || mouseY > panelY + panelH) {
+            close();
+            return true;
+        }
+        searchFocused = false;
+        return true;
+    }
+
+    // ---- layout -----------------------------------------------------------
+
+    private List<Module> visibleModules() {
+        if (!search.isEmpty() || searchFocused) {
+            return ModuleManager.search(search);
+        }
+        return ModuleManager.byCategory(category);
+    }
+
+    private float desiredHeight() {
+        if (settingsModule != null) {
+            float h = 56f;
+            List<Setting> settings = settingsModule.settings();
+            if (settings.isEmpty()) {
+                h += 76f;
+            } else {
+                for (Setting setting : settings) {
+                    h += setting instanceof NumberSetting ? 34f : 27f;
+                }
+                h += 8f;
+            }
+            h += FOOTER_H;
+            return Math.max(MIN_H, Math.min(MAX_H, h));
+        }
+        int rows = Math.max(1, (visibleModules().size() + 1) / 2);
+        float h = GRID_TOP + rows * (CARD_H + CARD_GAP) - CARD_GAP + FOOTER_H;
+        return Math.max(MIN_H, Math.min(MAX_H, h));
+    }
+
+    // ---- render -----------------------------------------------------------
+
+    public void render(Canvas c, int screenW, int screenH, double mouseX, double mouseY, float dt) {
+        float target = open ? 1f : 0f;
+        openAnim += (target - openAnim) * Math.min(1f, dt * 16f);
+        if (!open && openAnim < 0.01f) {
+            openAnim = 0;
+            return;
+        }
+        hits.clear();
+        float anim = ease(openAnim);
+
+        float wanted = desiredHeight();
+        panelH += (wanted - panelH) * Math.min(1f, dt * 14f);
+
+        c.rect(0, 0, screenW, screenH, Theme.scaleAlpha(Theme.BACKDROP, anim));
+
+        panelX = Math.round((screenW - PANEL_W) / 2f);
+        panelY = Math.round((screenH - panelH) / 2f);
+        float slide = (1f - anim) * 10f;
+        float px = panelX;
+        float py = panelY + slide;
+
+        c.roundRect(px, py + 4, PANEL_W, panelH, 14f, Theme.scaleAlpha(Theme.SHADOW, 1.4f * anim));
+        c.roundRect(px - 6, py + 8, PANEL_W + 12, panelH, 22f, Theme.scaleAlpha(Theme.SHADOW, 0.5f * anim));
+        c.roundRect(px, py, PANEL_W, panelH, 14f, Theme.scaleAlpha(Theme.PANEL, anim));
+
+        renderRail(c, px, py, mouseX, mouseY, anim, dt);
+        renderContent(c, px, py, mouseX, mouseY, anim, dt);
+    }
+
+    private void renderRail(Canvas c, float px, float py, double mx, double my, float anim, float dt) {
+        float rx = px + RAIL_PAD;
+        float ry = py + RAIL_PAD;
+        float rw = RAIL_W;
+        float rh = panelH - RAIL_PAD * 2;
+        c.roundRect(rx, ry, rw, rh, 11f, Theme.scaleAlpha(Theme.PANEL_RAIL, anim));
+
+        Draw.gradientChip(c, rx + 10, ry + 12, 22, 7);
+        c.text("V", rx + 10 + (22 - c.textWidth("V", 12.5f, true)) / 2f,
+                ry + 12 + (22 - c.textHeight(12.5f)) / 2f - 0.5f, 12.5f, true, 0xFFFFFFFF);
+        c.text("VIBECODE", rx + 38, ry + 11, 9f, true, Theme.scaleAlpha(Theme.TEXT, anim));
+        c.text("1.21.11", rx + 38, ry + 23.5f, 6.2f, false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+
+        Draw.divider(c, rx + 10, ry + 43, rw - 20, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
+
+        float navY = ry + 51;
+        for (Category cat : Category.values()) {
+            float nx = rx + 7;
+            float nw = rw - 14;
+            float nh = 27;
+            boolean active = category == cat && settingsModule == null;
+            float hov = animate("nav:" + cat.name(), inside(mx, my, nx, navY, nw, nh), dt);
+            if (active) {
+                c.roundRect(nx, navY, nw, nh, 8f, Theme.scaleAlpha(Theme.ACCENT_SOFT, anim));
+                c.roundRect(nx + 1, navY + 8, 2.2f, nh - 16, 1.1f, Theme.scaleAlpha(Theme.ACCENT, anim));
+            } else if (hov > 0.01f) {
+                c.roundRect(nx, navY, nw, nh, 8f, Theme.scaleAlpha(Theme.CARD_HOVER, anim * hov));
+            }
+            int iconColor = active ? Theme.ACCENT : Theme.lerp(Theme.TEXT_MUTED, Theme.TEXT_DIM, hov);
+            int textColor = active ? Theme.TEXT : Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, hov);
+            c.icon(cat.icon, nx + 11, navY + (nh - 10.5f) / 2f, 10.5f, Theme.scaleAlpha(iconColor, anim));
+            c.text(cat.label, nx + 28, navY + (nh - c.textHeight(8f)) / 2f, 8f, active,
+                    Theme.scaleAlpha(textColor, anim));
+            if (!active) {
+                c.textRight(String.valueOf(ModuleManager.byCategory(cat).size()), nx + nw - 9,
+                        navY + (nh - c.textHeight(6.5f)) / 2f, 6.5f, false,
+                        Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+            }
+            hits.add(new Hit(nx, navY, nw, nh, null, () -> {
+                category = cat;
+                settingsModule = null;
+                searchFocused = false;
+                search = "";
+                scroll = 0;
+            }));
+            navY += nh + 3;
+        }
+
+        float cardY = ry + rh - 32;
+        c.roundRect(rx + 8, cardY, rw - 16, 25, 8f, Theme.scaleAlpha(0xFF12151C, anim));
+        c.icon(Icons.SPARKLE, rx + 16, cardY + 7.5f, 10f, Theme.scaleAlpha(Theme.ACCENT, anim));
+        c.text("Active", rx + 30, cardY + (25 - c.textHeight(6.4f)) / 2f, 6.4f, false,
+                Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        c.textRight(String.valueOf(ModuleManager.enabledCount()), rx + rw - 16,
+                cardY + (25 - c.textHeight(7.6f)) / 2f, 7.6f, true, Theme.scaleAlpha(Theme.TEXT, anim));
+    }
+
+    private void renderContent(Canvas c, float px, float py, double mx, double my, float anim, float dt) {
+        float cx = px + CONTENT_X;
+        if (settingsModule != null) {
+            renderSettings(c, cx, py, mx, my, anim, dt);
+            return;
+        }
+
+        List<Module> modules = visibleModules();
+        boolean searching = !search.isEmpty() || searchFocused;
+        String title = searching ? "Search" : category.label;
+        c.text(title, cx, py + 15, 12f, true, Theme.scaleAlpha(Theme.TEXT, anim));
+        String subtitle = modules.size() + (modules.size() == 1 ? " module" : " modules");
+        if (!searching) {
+            long on = modules.stream().filter(Module::isEnabled).count();
+            subtitle += "   \u00b7   " + on + " enabled";
+        }
+        c.text(subtitle, cx, py + 30, 6.4f, false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+
+        searchX = px + PANEL_W - 16 - 132 - 26;
+        searchY = py + 13;
+        searchW = 132;
+        searchH = 22;
+        c.roundRect(searchX, searchY, searchW, searchH, 8f,
+                Theme.scaleAlpha(searchFocused ? Theme.INPUT_HOVER : Theme.INPUT, anim));
+        c.icon(Icons.SEARCH, searchX + 8, searchY + (searchH - 9f) / 2f, 9f,
+                Theme.scaleAlpha(searchFocused ? Theme.ACCENT : Theme.TEXT_MUTED, anim));
+        float textY = searchY + (searchH - c.textHeight(7.4f)) / 2f;
+        c.text(search.isEmpty() ? "Search" : c.fit(search, searchW - 34, 7.4f, false), searchX + 22, textY, 7.4f,
+                false, Theme.scaleAlpha(search.isEmpty() ? Theme.TEXT_MUTED : Theme.TEXT, anim));
+        if (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0) {
+            c.rect(searchX + 22 + c.textWidth(search, 7.4f, false) + 1, searchY + 6, 1f, searchH - 12,
+                    Theme.scaleAlpha(Theme.ACCENT, anim));
+        }
+        hits.add(new Hit(searchX, searchY, searchW - 26, searchH, null, () -> searchFocused = true));
+
+        float closeSize = 22;
+        float closeX = px + PANEL_W - 16 - closeSize;
+        float ch = animate("close", inside(mx, my, closeX, searchY, closeSize, closeSize), dt);
+        c.roundRect(closeX, searchY, closeSize, closeSize, 8f,
+                Theme.scaleAlpha(Theme.lerp(Theme.INPUT, 0xFF2A1B22, ch), anim));
+        c.icon(Icons.CLOSE, closeX + 6.5f, searchY + 6.5f, 9f,
+                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.RED, ch), anim));
+        hits.add(new Hit(closeX, searchY, closeSize, closeSize, null, this::close));
+
+        float gridTop = py + GRID_TOP;
+        float gridHeight = panelH - GRID_TOP - FOOTER_H + 6;
+        c.pushClip(cx - 2, gridTop, CONTENT_W + 4, gridHeight);
+        float cardW = (CONTENT_W - CARD_GAP) / 2f;
+        float contentHeight = (float) Math.ceil(modules.size() / 2f) * (CARD_H + CARD_GAP) - CARD_GAP;
+        float maxScroll = Math.max(0, contentHeight - gridHeight);
+        scroll = Math.min(scroll, maxScroll);
+        if (modules.isEmpty()) {
+            c.icon(Icons.SEARCH, cx + CONTENT_W / 2f - 9, gridTop + 30, 18, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+            c.textCentered("No modules found", cx + CONTENT_W / 2f, gridTop + 54, 8f, true,
+                    Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+            c.textCentered("Try a different search", cx + CONTENT_W / 2f, gridTop + 66, 6.5f, false,
+                    Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        }
+        for (int i = 0; i < modules.size(); i++) {
+            Module module = modules.get(i);
+            float cardX = cx + (i % 2) * (cardW + CARD_GAP);
+            float cardY = gridTop + (i / 2) * (CARD_H + CARD_GAP) - scroll;
+            if (cardY + CARD_H < gridTop - 2 || cardY > gridTop + gridHeight + 2) {
+                continue;
+            }
+            renderCard(c, module, cardX, cardY, cardW, mx, my, anim, dt);
+        }
+        c.popClip();
+
+        float footerY = py + panelH - 26;
+        Draw.divider(c, cx, footerY - 7, CONTENT_W, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
+        c.icon(Icons.KEYBOARD, cx, footerY, 7.5f, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        c.text("RightShift", cx + 11, footerY + 0.3f, 6.4f, false, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+        c.text("to toggle menu", cx + 11 + c.textWidth("RightShift", 6.4f, false) + 4, footerY + 0.3f, 6.4f,
+                false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        c.textRight("Right-click for settings", cx + CONTENT_W, footerY + 0.3f, 6.4f, false,
+                Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+    }
+
+    private void renderCard(Canvas c, Module module, float x, float y, float w, double mx, double my,
+                            float anim, float dt) {
+        boolean hovered = inside(mx, my, x, y, w, CARD_H);
+        float hov = animate("card:" + module.id(), hovered, dt);
+        boolean on = module.isEnabled();
+
+        int bg = Theme.lerp(Theme.CARD, Theme.CARD_HOVER, hov);
+        if (on) {
+            bg = Theme.lerp(Theme.CARD_ACTIVE_BG, Theme.lerp(Theme.CARD_ACTIVE_BG, Theme.CARD_HOVER, hov), 1f);
+        }
+        c.roundRect(x, y, w, CARD_H, 10f, Theme.scaleAlpha(bg, anim));
+        int border = on ? Theme.ACCENT_OUTLINE : Theme.lerp(Theme.STROKE_SOFT, Theme.STROKE, hov);
+        c.roundRect(x, y, w, CARD_H, 10f, Theme.scaleAlpha(border, anim));
+        c.roundRect(x + 1, y + 1, w - 2, CARD_H - 2, 9.5f, Theme.scaleAlpha(bg, anim));
+
+        if (on) {
+            c.roundRectGradient(x + 9, y + 9, 26, 26, 8f, Theme.scaleAlpha(Theme.GRAD_TOP, anim),
+                    Theme.scaleAlpha(Theme.GRAD_BOTTOM, anim));
+        } else {
+            c.roundRect(x + 9, y + 9, 26, 26, 8f, Theme.scaleAlpha(0xFF1B1F28, anim));
+        }
+        c.icon(module.icon(), x + 9 + (26 - 14f) / 2f, y + 9 + (26 - 14f) / 2f, 14f,
+                Theme.scaleAlpha(on ? 0xFFFFFFFF : Theme.lerp(Theme.TEXT_MUTED, Theme.TEXT_DIM, hov), anim));
+
+        float textX = x + 42;
+        float toggleW = 24;
+        float toggleX = x + w - toggleW - 10;
+        float textW = toggleX - textX - 8;
+        c.text(c.fit(module.name(), textW, 8.2f, true), textX, y + 9.5f, 8.2f, true,
+                Theme.scaleAlpha(on ? Theme.TEXT : Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, hov), anim));
+        c.text(c.fit(module.description(), textW, 6.4f, false), textX, y + 22.5f, 6.4f, false,
+                Theme.scaleAlpha(on ? 0xFFA99BC9 : Theme.TEXT_MUTED, anim));
+
+        Draw.toggle(c, toggleX, y + (CARD_H - 13) / 2f, toggleW, 13, animate("toggle:" + module.id(), on, dt));
+
+        if (module.hasSettings() && hov > 0.02f) {
+            c.icon(Icons.GEAR, toggleX - 12, y + (CARD_H - 9f) / 2f, 9f,
+                    Theme.scaleAlpha(Theme.TEXT_DIM, anim * hov));
+        }
+
+        // gear hit first so it wins over the card-wide toggle hit
+        if (module.hasSettings()) {
+            hits.add(new Hit(toggleX - 16, y + 11, 14, 14, null, () -> {
+                settingsModule = module;
+                scroll = 0;
+            }));
+        }
+        hits.add(new Hit(x, y, w, CARD_H, null, module::toggle));
+    }
+
+    private void renderSettings(Canvas c, float cx, float cy, double mx, double my, float anim, float dt) {
+        Module module = settingsModule;
+        float backX = cx;
+        float backY = cy + 13;
+        float bh = animate("back", inside(mx, my, backX, backY, 22, 22), dt);
+        c.roundRect(backX, backY, 22, 22, 8f,
+                Theme.scaleAlpha(Theme.lerp(Theme.INPUT, Theme.CARD_HOVER, bh), anim));
+        c.icon(Icons.CHEVRON_LEFT, backX + 6f, backY + 5.5f, 11f,
+                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, bh), anim));
+        hits.add(new Hit(backX, backY, 22, 22, null, () -> settingsModule = null));
+
+        c.icon(module.icon(), backX + 32, backY + 3, 15f, Theme.scaleAlpha(Theme.ACCENT, anim));
+        c.text(c.fit(module.name(), CONTENT_W - 130, 11.5f, true), backX + 53, cy + 10, 11.5f, true,
+                Theme.scaleAlpha(Theme.TEXT, anim));
+        c.text(c.fit(module.description(), CONTENT_W - 130, 6.4f, false), backX + 53, cy + 25, 6.4f, false,
+                Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+
+        float pillW = 48;
+        float pillX = cx + CONTENT_W - pillW;
+        float pillY = cy + 13;
+        Draw.pill(c, pillX, pillY, pillW, 19, module.isEnabled() ? "On" : "Off", 7f, true, module.isEnabled());
+        hits.add(new Hit(pillX, pillY, pillW, 19, null, module::toggle));
+
+        Draw.divider(c, cx, cy + 44, CONTENT_W, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
+
+        List<Setting> settings = module.settings();
+        if (settings.isEmpty()) {
+            c.icon(Icons.SLIDERS, cx + CONTENT_W / 2f - 9, cy + 62, 18, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+            c.textCentered("No settings for this module", cx + CONTENT_W / 2f, cy + 88, 7.6f, true,
+                    Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+            c.textCentered("Toggle it from the module list", cx + CONTENT_W / 2f, cy + 100, 6.4f, false,
+                    Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+            renderSettingsFooter(c, cx, cy, anim);
+            return;
+        }
+
+        // faint module glyph fills the empty space below short setting lists
+        c.icon(module.icon(), cx + CONTENT_W / 2f - 30, cy + panelH - FOOTER_H - 78, 60f, 0x0DFFFFFF);
+
+        float rowY = cy + 52;
+        c.pushClip(cx, cy + 46, CONTENT_W, panelH - 46 - FOOTER_H);
+        renderKeybindRow(c, module, cx, rowY, 27f, anim);
+        Draw.divider(c, cx, rowY + 26, CONTENT_W, Theme.scaleAlpha(0xFF14181F, anim));
+        rowY += 27f;
+        for (Setting setting : settings) {
+            float rowH = setting instanceof NumberSetting ? 34f : 27f;
+            boolean hovered = inside(mx, my, cx, rowY, CONTENT_W, rowH);
+            if (setting instanceof NumberSetting number) {
+                c.text(setting.name(), cx, rowY + 2, 7.6f, true, Theme.scaleAlpha(Theme.TEXT, anim));
+                c.textRight(number.displayValue(), cx + CONTENT_W, rowY + 2, 7f, false,
+                        Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+                float trackX = cx + 3;
+                float trackW = CONTENT_W - 6;
+                Draw.slider(c, trackX, rowY + 19, trackW, 3f, (float) number.fraction(), hovered);
+                hits.add(new Hit(trackX - 4, rowY + 6, CONTENT_W + 8, 26, mx0 -> {
+                    dragging = number;
+                    dragX = trackX;
+                    dragW = trackW;
+                    number.setFraction((mx0 - trackX) / trackW);
+                }, null));
+            } else if (setting instanceof BoolSetting bool) {
+                c.text(setting.name(), cx + 1, rowY + (rowH - c.textHeight(7.6f)) / 2f, 7.6f, false,
+                        Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+                float tw = 24;
+                Draw.toggle(c, cx + CONTENT_W - tw, rowY + (rowH - 13) / 2f, tw, 13,
+                        animate("set:" + module.id() + setting.id(), bool.get(), dt));
+                hits.add(new Hit(cx, rowY, CONTENT_W, rowH, null, bool::toggle));
+            } else if (setting instanceof ModeSetting mode) {
+                c.text(setting.name(), cx + 1, rowY + (rowH - c.textHeight(7.6f)) / 2f, 7.6f, false,
+                        Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+                float pw = 78;
+                float px2 = cx + CONTENT_W - pw;
+                float py2 = rowY + (rowH - 19) / 2f;
+                Draw.pill(c, px2, py2, pw, 19, mode.get(), 6.8f, true, false);
+                hits.add(new Hit(px2, py2, pw, 19, null, mode::cycle));
+            }
+            if (rowY < cy + panelH - FOOTER_H) {
+                Draw.divider(c, cx, rowY - 1, CONTENT_W, Theme.scaleAlpha(0xFF14181F, anim));
+            }
+            rowY += rowH;
+        }
+        c.popClip();
+
+        renderSettingsFooter(c, cx, cy, anim);
+    }
+
+    private void renderSettingsFooter(Canvas c, float cx, float cy, float anim) {
+        Module module = settingsModule;
+        float y = cy + panelH - 28;
+        Draw.divider(c, cx, y - 5, CONTENT_W, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
+        c.text("Changes save automatically", cx, y + (20 - c.textHeight(6.4f)) / 2f, 6.4f, false,
+                Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+
+        float resetW = 68;
+        float resetX = cx + CONTENT_W - resetW;
+        Draw.pill(c, resetX, y, resetW, 20, "", 6.8f, true, false);
+        c.icon(Icons.RESET, resetX + 9, y + 6, 8f, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        c.text("Reset", resetX + 22, y + (20 - c.textHeight(6.8f)) / 2f, 6.8f, true,
+                Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+        hits.add(new Hit(resetX, y, resetW, 20, null, module::resetSettings));
+    }
+
+    /** Keybind row rendered as the first entry of the settings list. */
+    private void renderKeybindRow(Canvas c, Module module, float cx, float rowY, float rowH, float anim) {
+        c.text("Keybind", cx + 1, rowY + (rowH - c.textHeight(7.6f)) / 2f, 7.6f, false,
+                Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+        String label = listeningModule == module ? "Press a key" : Keys.name(module.key());
+        float pw = 88;
+        float px = cx + CONTENT_W - pw;
+        float py = rowY + (rowH - 19) / 2f;
+        Draw.pill(c, px, py, pw, 19, "", 6.8f, true, listeningModule == module);
+        c.icon(Icons.KEYBOARD, px + 8, py + 5.5f, 8f,
+                Theme.scaleAlpha(listeningModule == module ? Theme.ACCENT : Theme.TEXT_MUTED, anim));
+        c.text(label, px + 21, py + (19 - c.textHeight(6.8f)) / 2f, 6.8f, true,
+                Theme.scaleAlpha(listeningModule == module ? Theme.TEXT : Theme.TEXT_DIM, anim));
+        hits.add(new Hit(px, py, pw, 19, null, () -> {
+            listeningModule = module;
+            listeningSetting = null;
+        }));
+    }
+
+    // ---- helpers ----------------------------------------------------------
+
+    private float animate(String key, boolean target, float dt) {
+        float current = hover.getOrDefault(key, target ? 0f : 0.12f);
+        float value = current + ((target ? 1f : 0f) - current) * Math.min(1f, dt * 18f);
+        hover.put(key, value);
+        return value;
+    }
+
+    private static boolean inside(double mx, double my, float x, float y, float w, float h) {
+        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+    }
+
+    private static float ease(float t) {
+        float inv = 1f - Math.max(0f, Math.min(1f, t));
+        return 1f - inv * inv * inv;
+    }
+}

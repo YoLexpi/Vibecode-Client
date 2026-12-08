@@ -1,2 +1,120 @@
-# Vibecode-Client
-Vibecoded
+![Vibecode](docs/banner.png)
+
+# Vibecode
+
+**A modern client for Minecraft 1.21.11 (Fabric).**
+
+Vibecode is a client-side mod built around one idea: the interface should feel like it belongs in 2026.
+Rounded panels, a smooth custom font, spring animations and an overlay that stays readable in any
+fight — plus the quality-of-life modules you actually use.
+
+[![Build](https://github.com/YoLexpi/Vibecode-Client/actions/workflows/build.yml/badge.svg)](https://github.com/YoLexpi/Vibecode-Client/actions/workflows/build.yml)
+
+---
+
+## Screenshots
+
+| Click GUI | Module settings |
+| --- | --- |
+| ![Click GUI](docs/preview/clickgui-visual.png) | ![Settings](docs/preview/clickgui-settings.png) |
+
+| HUD category | In-game overlay |
+| --- | --- |
+| ![HUD category](docs/preview/clickgui-hud.png) | ![HUD](docs/preview/hud.png) |
+
+---
+
+## Why Vibecode
+
+- **A real custom font.** Inter is pre-rendered into smooth atlases (11 sizes, two weights) and drawn
+  as textured quads, so nothing in the client uses Minecraft's pixel font.
+- **Proper rounded corners.** Antialiased corner sprites generated at 4× resolution — no blocky
+  corners, no shader hacks.
+- **No text overflow.** Every label is measured against its own box and truncated with an ellipsis,
+  so module names and descriptions always stay inside their cards.
+- **Lightweight.** Client side only, no background services, no config server, ~250 KB of jar.
+
+## Modules
+
+| Visual | HUD | Movement | Misc |
+| --- | --- | --- | --- |
+| Fullbright | Watermark | Toggle Sprint | Copy Coords |
+| Zoom (hold `C`) | FPS Display | Toggle Sneak | Smooth Camera |
+| No View Bobbing | Coordinates | Auto Jump | |
+| No Hurt Cam | CPS Display | | |
+| | Ping | | |
+| | Keystrokes | | |
+| | Armor Status | | |
+| | Custom Crosshair | | |
+
+Every module has settings (sliders, switches, modes, keybinds) and remembers them between sessions.
+
+## Install
+
+1. Install [Fabric Loader](https://fabricmc.net/use/) for **Minecraft 1.21.11**.
+2. Drop [Fabric API](https://modrinth.com/mod/fabric-api) into your `mods` folder.
+3. Drop `vibecode-<version>.jar` into `mods`.
+4. Launch the game and press **Right Shift**.
+
+## Default keys
+
+| Action | Key |
+| --- | --- |
+| Open / close menu | `Right Shift` |
+| Zoom (hold) | `C` |
+| Copy coordinates | `J` |
+
+All keybinds can be changed in the menu (module → settings → Keybind) or in Minecraft's controls.
+
+## Config
+
+Everything is stored in `.minecraft/config/vibecode.properties` as plain text, so profiles are easy to
+copy, share or version.
+
+## Build from source
+
+The project uses Gradle with Fabric Loom. Building needs **JDK 25** for the toolchain (the mod itself
+targets Java 21, which is what Minecraft 1.21.11 runs on).
+
+```bash
+./gradlew build
+# jar: build/libs/vibecode-<version>.jar
+```
+
+Artifacts are produced automatically by GitHub Actions on every push, and a tagged push (`v1.0.0`)
+creates a GitHub release with the jar attached.
+
+### Regenerating assets
+
+```bash
+python3 tools/gen_font.py   # font atlases + icon set -> src/main/resources/assets/vibecode/font
+python3 tools/gen_ui.py     # corner sprites, icon, banner
+python3 tools/icon_sheet.py # icon legibility contact sheet
+```
+
+Requires Pillow and the Inter variable font (see `tools/gen_font.py` for the path).
+
+### Previewing the UI without launching the game
+
+The interface core (`ui/`, `core/`) has no Minecraft imports, so it can be rendered headlessly:
+
+```bash
+javac -d /tmp/preview $(find src/main/java/dev/vibecode/core src/main/java/dev/vibecode/ui -name '*.java') tools/preview/Preview.java
+java -cp /tmp/preview Preview .
+# writes docs/preview/*.png
+```
+
+## Notes
+
+- Client-side only: modules like Fullbright, Zoom and Custom Crosshair work on any server.
+- Some servers restrict client mods; check their rules before use.
+
+## Credits
+
+- Font: [Inter](https://rsms.me/inter/) by Rasmus Andersson, SIL OFL 1.1.
+- Built with [Fabric](https://fabricmc.net/).
+- Interface, modules and tooling by the Vibecode project.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
