@@ -159,17 +159,10 @@ def draw_icon(name, size, color=(255, 255, 255, 255)):
         d.polygon([P(12, 3.2), P(20, 6.4), P(20, 12.4), P(12, 21), P(4, 12.4), P(4, 6.4)], outline=c, width=int(round(w)))
         _stroke(d, [P(8.4, 12), P(11, 14.6), P(15.8, 9.2)], w * 0.8, c)
     elif name == "eye":
-        # solid lens with a punched pupil
-        pts = []
-        for t in range(180, 361, 10):
-            a = math.radians(t)
-            pts.append((12 * u + 9.6 * u * math.cos(a), 12 * u + 5.6 * u * math.sin(a)))
-        for t in range(0, 181, 10):
-            a = math.radians(t)
-            pts.append((12 * u + 9.6 * u * math.cos(a), 12 * u + 5.6 * u * math.sin(a)))
-        d.polygon(pts, fill=c)
-        d.ellipse([9.4 * u, 9.4 * u, 14.6 * u, 14.6 * u], fill=(0, 0, 0, 0))
-        d.ellipse([10.9 * u, 10.9 * u, 13.1 * u, 13.1 * u], fill=c)
+        # lens outline + pupil: reads clearly from 10px upwards
+        d.arc([2.4 * u, 2.4 * u, 21.6 * u, 21.6 * u], 200, 340, fill=c, width=int(round(w * 0.9)))
+        d.arc([2.4 * u, 2.4 * u, 21.6 * u, 21.6 * u], 20, 160, fill=c, width=int(round(w * 0.9)))
+        d.ellipse([9.6 * u, 9.6 * u, 14.4 * u, 14.4 * u], fill=c)
     elif name == "plus":
         _stroke(d, [P(12, 5.5), P(12, 18.5)], w, c)
         _stroke(d, [P(5.5, 12), P(18.5, 12)], w, c)

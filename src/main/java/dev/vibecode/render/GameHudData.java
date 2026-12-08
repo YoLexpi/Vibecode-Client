@@ -73,12 +73,18 @@ public final class GameHudData implements HudData {
         if (player == null) {
             return items;
         }
-        items.add(player.getEquippedStack(EquipmentSlot.HEAD));
-        items.add(player.getEquippedStack(EquipmentSlot.CHEST));
-        items.add(player.getEquippedStack(EquipmentSlot.LEGS));
-        items.add(player.getEquippedStack(EquipmentSlot.FEET));
-        items.add(player.getMainHandStack());
+        addIfPresent(items, player.getEquippedStack(EquipmentSlot.HEAD));
+        addIfPresent(items, player.getEquippedStack(EquipmentSlot.CHEST));
+        addIfPresent(items, player.getEquippedStack(EquipmentSlot.LEGS));
+        addIfPresent(items, player.getEquippedStack(EquipmentSlot.FEET));
+        addIfPresent(items, player.getMainHandStack());
         return items;
+    }
+
+    private static void addIfPresent(List<Object> items, ItemStack stack) {
+        if (stack != null && !stack.isEmpty()) {
+            items.add(stack);
+        }
     }
 
     @Override

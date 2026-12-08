@@ -396,7 +396,7 @@ public final class ClickGui {
         } else {
             c.roundRect(x + 9, y + 9, 26, 26, 8f, Theme.scaleAlpha(0xFF1B1F28, anim));
         }
-        c.icon(module.icon(), x + 9 + (26 - 14f) / 2f, y + 9 + (26 - 14f) / 2f, 14f,
+        c.icon(module.icon(), x + 9 + (26 - 16f) / 2f, y + 9 + (26 - 16f) / 2f, 16f,
                 Theme.scaleAlpha(on ? 0xFFFFFFFF : Theme.lerp(Theme.TEXT_MUTED, Theme.TEXT_DIM, hov), anim));
 
         float textX = x + 42;
