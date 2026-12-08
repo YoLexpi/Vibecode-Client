@@ -9,6 +9,7 @@ import dev.vibecode.core.NumberSetting;
 import dev.vibecode.ui.Appearance;
 import dev.vibecode.ui.Canvas;
 import dev.vibecode.ui.ClickGui;
+import dev.vibecode.ui.Profiles;
 import dev.vibecode.ui.Theme;
 import dev.vibecode.ui.UiFont;
 import dev.vibecode.ui.hud.Hud;
@@ -60,6 +61,7 @@ public final class Preview {
         renderHud(out, "hud-large.png", 1.3f);
         renderHudEditor(out, "hud-editor.png", 1.25f);
         renderAppearance(out, "clickgui-appearance.png");
+        renderProfiles(out, "clickgui-profiles.png", 500, 380);
     }
 
     static void register() {
@@ -214,6 +216,60 @@ public final class Preview {
         ImageIO.write(image, "png", new File(out, name));
         System.out.println("wrote " + name);
         Theme.setPalette(0);
+    }
+
+    /** Profiles page with a fake store so the list, hover and input all render. */
+    static void renderProfiles(File out, String name, double mouseX, double mouseY) throws Exception {
+        final List<String> saved = new ArrayList<>(List.of("Default", "PvP", "Building", "Anarchy"));
+        Profiles.setStore(new Profiles.Store() {
+            @Override
+            public List<String> names() {
+                return new ArrayList<>(saved);
+            }
+
+            @Override
+            public boolean save(String profile) {
+                if (!saved.contains(profile)) {
+                    saved.add(profile);
+                }
+                return true;
+            }
+
+            @Override
+            public boolean load(String profile) {
+                return saved.contains(profile);
+            }
+
+            @Override
+            public boolean delete(String profile) {
+                return saved.remove(profile);
+            }
+        });
+        int w = 1280;
+        int h = 720;
+        BufferedImage scratch = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D sg = scratch.createGraphics();
+        sg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        AwtCanvas warmup = new AwtCanvas(sg, 2f);
+        ClickGui gui = new ClickGui();
+        gui.open();
+        gui.openProfiles();
+        for (int i = 0; i < 24; i++) {
+            gui.render(warmup, w / 2, h / 2, mouseX, mouseY, 0.05f);
+        }
+        sg.dispose();
+
+        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        paintGameBackdrop(g, w, h);
+        gui.render(new AwtCanvas(g, 2f), w / 2, h / 2, mouseX, mouseY, 0f);
+        g.dispose();
+        ImageIO.write(image, "png", new File(out, name));
+        System.out.println("wrote " + name);
+        Profiles.setStore(null);
     }
 
     static void renderHudEditor(File out, String name, float scale) throws Exception {

@@ -46,6 +46,11 @@ public final class ClickGui {
     private boolean hudEditor;
     private boolean starredOnly;
     private boolean appearance;
+    private boolean profiles;
+    private String profileName = "";
+    private boolean profileFocused;
+    private String profileFlash;
+    private long profileFlashAt;
 
     private String tipTitle;
     private String tipBody;
@@ -90,12 +95,17 @@ public final class ClickGui {
         searchFocused = false;
         scroll = 0;
         appearance = false;
+        profiles = false;
+        profileFocused = false;
+        profileName = "";
         setHudEditor(false);
     }
 
     public void close() {
         open = false;
         searchFocused = false;
+        profileFocused = false;
+        profiles = false;
         listeningModule = null;
         listeningSetting = null;
         dragging = null;
@@ -113,6 +123,8 @@ public final class ClickGui {
             settingsModule = null;
             searchFocused = false;
             appearance = false;
+            profiles = false;
+            profileFocused = false;
         }
     }
 
@@ -135,8 +147,18 @@ public final class ClickGui {
             setHudEditor(false);
             return true;
         }
+        if (keyCode == 257 && profiles && profileFocused) {
+            saveProfile();
+            return true;
+        }
         if (keyCode == 256) {
-            if (appearance) {
+            if (profiles) {
+                if (profileFocused) {
+                    profileFocused = false;
+                } else {
+                    profiles = false;
+                }
+            } else if (appearance) {
                 appearance = false;
             } else if (settingsModule != null) {
                 settingsModule = null;
@@ -153,6 +175,13 @@ public final class ClickGui {
     }
 
     public boolean charTyped(char chr) {
+        if (profileFocused) {
+            boolean allowed = Character.isLetterOrDigit(chr) || chr == ' ' || chr == '-' || chr == '_';
+            if (allowed && profileName.length() < 18) {
+                profileName += chr;
+            }
+            return true;
+        }
         if (!searchFocused) {
             return false;
         }
@@ -164,6 +193,13 @@ public final class ClickGui {
     }
 
     public boolean backspace() {
+        if (profileFocused) {
+            if (profileName.isEmpty()) {
+                return true;
+            }
+            profileName = profileName.substring(0, profileName.length() - 1);
+            return true;
+        }
         if (!searchFocused || search.isEmpty()) {
             return false;
         }
@@ -176,6 +212,7 @@ public final class ClickGui {
         this.settingsModule = null;
         this.starredOnly = false;
         this.appearance = false;
+        this.profiles = false;
         if (next != Category.HUD) {
             setHudEditor(false);
         }
@@ -208,15 +245,34 @@ public final class ClickGui {
         if (module != null) {
             this.settingsModule = module;
             this.appearance = false;
+            this.profiles = false;
         }
     }
 
     /** Opens the accent / HUD appearance page. */
     public void openAppearance() {
         this.appearance = true;
+        this.profiles = false;
         this.settingsModule = null;
         this.searchFocused = false;
+        this.profileFocused = false;
         this.scroll = 0;
+    }
+
+    /** Opens the saved-profiles page and re-reads the names on disk. */
+    public void openProfiles() {
+        this.profiles = true;
+        this.appearance = false;
+        this.settingsModule = null;
+        this.searchFocused = false;
+        this.profileFocused = false;
+        this.profileName = "";
+        this.scroll = 0;
+        Profiles.refresh();
+    }
+
+    public boolean isProfiles() {
+        return profiles;
     }
 
     public void mouseScrolled(double amount) {
@@ -293,6 +349,9 @@ public final class ClickGui {
     }
 
     private float desiredHeight() {
+        if (profiles) {
+            return 300f;
+        }
         if (appearance) {
             return 264f;
         }
@@ -487,6 +546,10 @@ public final class ClickGui {
 
     private void renderContent(Canvas c, float px, float py, double mx, double my, float anim, float dt) {
         float cx = px + CONTENT_X;
+        if (profiles) {
+            renderProfiles(c, cx, py, mx, my, anim, dt);
+            return;
+        }
         if (appearance) {
             renderAppearance(c, cx, py, mx, my, anim, dt);
             return;
@@ -765,8 +828,203 @@ public final class ClickGui {
         Draw.divider(c, cx, footerY - 5, CONTENT_W, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
         c.text("Themes apply instantly", cx, footerY + (20 - c.textHeight(6.4f)) / 2f, 6.4f, false,
                 Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
-        c.textRight("Saved to config", cx + CONTENT_W, footerY + (20 - c.textHeight(6.4f)) / 2f, 6.4f, false,
+
+        float pillW = 70f;
+        float pillX = cx + CONTENT_W - pillW;
+        boolean profilesHover = inside(mx, my, pillX, footerY, pillW, 20);
+        float profilesGlow = animate("topprofiles", profilesHover, dt);
+        Draw.pill(c, pillX, footerY, pillW, 20, "", 6.8f, true, profilesGlow > 0.4f);
+        c.text("Profiles", pillX + 11, footerY + (20 - c.textHeight(6.8f)) / 2f, 6.8f, true,
+                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, profilesGlow), anim));
+        c.icon(Icons.CHEVRON_RIGHT, pillX + pillW - 13, footerY + 7f, 6.5f, Theme.scaleAlpha(Theme.ACCENT, anim));
+        hits.add(new Hit(pillX, footerY, pillW, 20, null, this::openProfiles));
+        if (profilesHover) {
+            tooltip("Profiles", "Save and switch whole setups", "Modules, settings, keys, HUD and theme");
+        }
+    }
+
+    /** Saved setups: load a row, delete it, or store the current setup. */
+    private void renderProfiles(Canvas c, float cx, float cy, double mx, double my, float anim, float dt) {
+        float backX = cx;
+        float backY = cy + 13;
+        float bh = animate("profback", inside(mx, my, backX, backY, 22, 22), dt);
+        c.roundRect(backX, backY, 22, 22, 8f,
+                Theme.scaleAlpha(Theme.lerp(Theme.INPUT, Theme.CARD_HOVER, bh), anim));
+        c.icon(Icons.CHEVRON_LEFT, backX + 6f, backY + 5.5f, 11f,
+                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, bh), anim));
+        hits.add(new Hit(backX, backY, 22, 22, null, () -> {
+            profiles = false;
+            profileFocused = false;
+        }));
+
+        c.icon(Icons.SLIDERS, backX + 32, backY + 3, 15f, Theme.scaleAlpha(Theme.ACCENT, anim));
+        c.text("Profiles", backX + 53, cy + 10, 11.5f, true, Theme.scaleAlpha(Theme.TEXT, anim));
+        c.text(c.fit("Whole setups: modules, settings, keys, HUD and theme", CONTENT_W - 60, 6.4f, false),
+                backX + 53, cy + 25, 6.4f, false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+
+        List<String> names = Profiles.names();
+        c.text("Saved profiles", cx, cy + 50, 7.2f, true, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+        c.textRight(names.size() + (names.size() == 1 ? " profile" : " profiles"),
+                cx + CONTENT_W, cy + 50.8f, 6.6f, false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+
+        float listTop = cy + 62f;
+        float listH = panelH - 62f - 80f;
+        float rowH = 30f;
+        float rowGap = 5f;
+        float contentH = Math.max(0f, names.size() * (rowH + rowGap) - rowGap);
+        float maxScroll = Math.max(0f, contentH - listH);
+        scroll = Math.min(scroll, maxScroll);
+        c.pushClip(cx - 2, listTop, CONTENT_W + 4, listH);
+        if (names.isEmpty()) {
+            c.icon(Icons.SLIDERS, cx + CONTENT_W / 2f - 9, listTop + 22, 18f,
+                    Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+            c.textCentered("No saved profiles yet", cx + CONTENT_W / 2f, listTop + 46, 8f, true,
+                    Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+            c.textCentered("Name this setup below and press Save", cx + CONTENT_W / 2f, listTop + 58, 6.5f,
+                    false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        }
+        for (int i = 0; i < names.size(); i++) {
+            String name = names.get(i);
+            float rowY = listTop + i * (rowH + rowGap) - scroll;
+            if (rowY + rowH < listTop - 2 || rowY > listTop + listH + 2) {
+                continue;
+            }
+            boolean hovered = inside(mx, my, cx, rowY, CONTENT_W, rowH);
+            float hov = animate("profile:" + name, hovered, dt);
+            int card = Theme.lerp(Theme.CARD, Theme.CARD_HOVER, hov);
+            c.roundRect(cx, rowY, CONTENT_W, rowH, 9f,
+                    Theme.scaleAlpha(Theme.lerp(Theme.STROKE_SOFT, Theme.STROKE, hov), anim));
+            c.roundRect(cx + 1, rowY + 1, CONTENT_W - 2, rowH - 2, 8.5f, Theme.scaleAlpha(card, anim));
+            c.roundRect(cx + 9, rowY + (rowH - 20) / 2f, 20, 20, 6f,
+                    Theme.scaleAlpha(Theme.lerp(0xFF1B1F28, Theme.ACCENT_SOFT, hov), anim));
+            c.icon(Icons.LAYERS, cx + 13, rowY + (rowH - 12) / 2f, 12f,
+                    Theme.scaleAlpha(Theme.lerp(Theme.TEXT_MUTED, Theme.ACCENT, hov), anim));
+
+            float delSize = 18f;
+            float delY = rowY + (rowH - delSize) / 2f;
+            float delX = cx + CONTENT_W - delSize - 8f;
+            boolean delHover = inside(mx, my, delX, delY, delSize, delSize);
+            float delGlow = animate("del:" + name, delHover, dt);
+            c.roundRect(delX, delY, delSize, delSize, 6f, Theme.scaleAlpha(0xFF1B1F28, delGlow));
+            c.icon(Icons.CLOSE, delX + 4.5f, delY + 4.5f, 9f,
+                    Theme.scaleAlpha(Theme.lerp(Theme.TEXT_MUTED, Theme.RED, delGlow), anim));
+
+            String load = "Load";
+            float loadX = delX - 8f - c.textWidth(load, 6.6f, true);
+            c.text(load, loadX, rowY + (rowH - c.textHeight(6.6f)) / 2f, 6.6f, true,
+                    Theme.scaleAlpha(Theme.lerp(Theme.TEXT_MUTED, Theme.ACCENT, hov), anim));
+            c.text(c.fit(name, loadX - (cx + 38) - 8f, 7.8f, true), cx + 38,
+                    rowY + (rowH - c.textHeight(7.8f)) / 2f, 7.8f, true,
+                    Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, hov), anim));
+
+            hits.add(new Hit(delX, delY, delSize, delSize, null, () -> {
+                if (Profiles.delete(name)) {
+                    flash("Deleted " + name);
+                } else {
+                    flash("Could not delete " + name);
+                }
+            }));
+            hits.add(new Hit(cx, rowY, CONTENT_W, rowH, null, () -> loadProfile(name)));
+            if (delHover) {
+                tooltip("Delete " + name, "Removes the saved file", null);
+            } else if (hovered) {
+                tooltip(name, "Click to load this setup", "Replaces your current modules and look");
+            }
+        }
+        c.popClip();
+        if (maxScroll > 0.5f) {
+            float trackX = cx + CONTENT_W + 2f;
+            float thumbH = Math.max(18f, listH * (listH / (listH + maxScroll)));
+            float thumbY = listTop + (listH - thumbH) * (scroll / maxScroll);
+            c.roundRect(trackX, listTop, 2f, listH, 1f, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
+            c.roundRect(trackX, thumbY, 2f, thumbH, 1f, Theme.scaleAlpha(Theme.STROKE, anim));
+        }
+
+        float inputH = 24f;
+        float inputY = cy + panelH - 68f;
+        Draw.divider(c, cx, inputY - 9, CONTENT_W, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
+        float saveW = 58f;
+        float inputW = CONTENT_W - saveW - 7f;
+        c.roundRect(cx, inputY, inputW, inputH, 8f,
+                Theme.scaleAlpha(profileFocused ? Theme.INPUT_HOVER : Theme.INPUT, anim));
+        c.icon(Icons.PLUS, cx + 8, inputY + (inputH - 9f) / 2f, 9f,
+                Theme.scaleAlpha(profileFocused ? Theme.ACCENT : Theme.TEXT_MUTED, anim));
+        c.text(profileName.isEmpty() ? "Name this setup" : c.fit(profileName, inputW - 34, 7.4f, false),
+                cx + 22, inputY + (inputH - c.textHeight(7.4f)) / 2f, 7.4f, false,
+                Theme.scaleAlpha(profileName.isEmpty() ? Theme.TEXT_MUTED : Theme.TEXT, anim));
+        if (profileFocused && (System.currentTimeMillis() / 500) % 2 == 0) {
+            c.rect(cx + 22 + c.textWidth(profileName, 7.4f, false) + 1, inputY + 6, 1f, inputH - 12,
+                    Theme.scaleAlpha(Theme.ACCENT, anim));
+        }
+        hits.add(new Hit(cx, inputY, inputW, inputH, null, () -> {
+            profileFocused = true;
+            searchFocused = false;
+        }));
+
+        String clean = Profiles.clean(profileName);
+        boolean canSave = !clean.isEmpty();
+        float saveX = cx + inputW + 7f;
+        boolean saveHover = canSave && inside(mx, my, saveX, inputY, saveW, inputH);
+        float saveGlow = animate("profilesave", saveHover, dt);
+        if (canSave) {
+            c.roundRectGradient(saveX, inputY, saveW, inputH, 8f, Theme.GRAD_TOP, Theme.GRAD_BOTTOM);
+            c.roundRect(saveX, inputY, saveW, inputH, 8f,
+                    Theme.scaleAlpha(Theme.lerp(Theme.ACCENT_GLOW, Theme.ACCENT, saveGlow), anim));
+            c.textCentered("Save", saveX + saveW / 2f, inputY + (inputH - c.textHeight(7f)) / 2f, 7f, true,
+                    0xFFFFFFFF);
+            hits.add(new Hit(saveX, inputY, saveW, inputH, null, this::saveProfile));
+        } else {
+            c.roundRect(saveX, inputY, saveW, inputH, 8f, Theme.scaleAlpha(0xFF1B1F28, anim));
+            c.textCentered("Save", saveX + saveW / 2f, inputY + (inputH - c.textHeight(7f)) / 2f, 7f, true,
+                    Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        }
+        if (saveHover) {
+            boolean exists = Profiles.exists(clean);
+            tooltip(exists ? "Overwrite " + clean : "Save profile",
+                    "Stores modules, settings, keys, HUD and theme",
+                    exists ? "A profile with this name already exists" : null);
+        }
+
+        float footerY = cy + panelH - 26f;
+        c.text(flashText(), cx, footerY, 6.4f, false, Theme.scaleAlpha(Theme.ACCENT, anim));
+        c.textRight("config/vibecode/profiles", cx + CONTENT_W, footerY, 6.4f, false,
                 Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+    }
+
+    private void saveProfile() {
+        String name = Profiles.clean(profileName);
+        if (name.isEmpty()) {
+            return;
+        }
+        if (Profiles.save(name)) {
+            flash("Saved " + name);
+            profileName = "";
+            profileFocused = false;
+        } else {
+            flash("Could not save " + name);
+        }
+    }
+
+    private void loadProfile(String name) {
+        if (Profiles.load(name)) {
+            flash("Loaded " + name);
+            scroll = 0;
+        } else {
+            flash("Could not load " + name);
+        }
+    }
+
+    private void flash(String text) {
+        profileFlash = text;
+        profileFlashAt = System.currentTimeMillis();
+    }
+
+    private String flashText() {
+        if (profileFlash == null || System.currentTimeMillis() - profileFlashAt > 2600L) {
+            profileFlash = null;
+            return "Stored as plain text, easy to share";
+        }
+        return profileFlash;
     }
 
     /**

@@ -30,6 +30,10 @@ fight — plus the quality-of-life modules you actually use.
 | --- | --- |
 | ![Appearance](docs/preview/clickgui-appearance.png) | ![Scaled HUD](docs/preview/hud-large.png) |
 
+| Profiles — save and switch whole setups |
+| --- |
+| ![Profiles](docs/preview/clickgui-profiles.png) |
+
 ---
 
 ## Why Vibecode
@@ -44,6 +48,9 @@ fight — plus the quality-of-life modules you actually use.
   positions are saved as screen fractions, and a single click resets the layout.
 - **Size it to your screen.** One slider scales the whole overlay from 80% to 145% — chips, text,
   spacing and toasts grow together, while every element keeps the position you gave it.
+- **Setups in one click.** Profiles save everything at once — modules, their settings, keybinds,
+  starred modules, the HUD layout, theme and HUD look — so you can jump between PvP, building and
+  recording layouts without touching a slider twice.
 - **Star what you use.** Tap the star on a module's settings page and it jumps to the top of its
   category and into the **Starred** view, one click from the header.
 - **Make it yours.** Six accent themes recolour the whole client at once — menu, HUD, toggles and
@@ -96,6 +103,10 @@ fractions of the screen, so a dragged layout survives GUI-scale and window-size 
 theme is `ui.accent` (index into the palette list), HUD opacity is `ui.hudOpacity`, the overlay size
 multiplier is `ui.hudScale` (0.8–1.45, snapped to 5%) and the toggle notifications switch is
 `ui.toasts`.
+
+Profiles are the same properties file stored under `config/vibecode/profiles/<name>.properties`, so
+they can be copied between installs or into a repository. Save one from **Appearance → Profiles**, or
+write the file by hand; the menu lists whatever is in that folder.
 
 ## Build from source
 
