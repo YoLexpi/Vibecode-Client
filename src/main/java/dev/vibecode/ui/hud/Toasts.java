@@ -45,8 +45,13 @@ public final class Toasts {
             return;
         }
         long now = System.currentTimeMillis();
-        // stacked above the keystrokes block, clear of chat on the left
-        float y = screenH - 94f - H;
+        // stack above the keystrokes block when it owns the corner, clear of chat on the left
+        float bottom = screenH - 94f;
+        float[] keys = Hud.bounds().get("keystrokes");
+        if (keys != null && keys[1] + keys[3] > screenH * 0.6f) {
+            bottom = Math.min(bottom, keys[1] - 6f);
+        }
+        float y = bottom - H;
         for (Iterator<Toast> it = LIST.iterator(); it.hasNext(); ) {
             Toast toast = it.next();
             long age = now - toast.start;

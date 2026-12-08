@@ -46,7 +46,7 @@ import java.util.Map;
 
 public final class Vibecode implements ClientModInitializer {
     public static final String NAME = "Vibecode";
-    public static final String VERSION = "1.7.0";
+    public static final String VERSION = "1.8.0";
     public static final Logger LOGGER = LoggerFactory.getLogger(NAME);
 
     private static final ClickGui GUI = new ClickGui();
@@ -115,6 +115,7 @@ public final class Vibecode implements ClientModInitializer {
         register(new HudModule("clock", "World Clock", "In-game time of day", Icons.CLOCK), false);
         HudModule keystrokes = new HudModule("keystrokes", "Keystrokes", "Movement keys", Icons.KEYBOARD);
         keystrokes.addSetting(new BoolSetting("mouse", "Mouse buttons", true));
+        keystrokes.addSetting(new BoolSetting("shift", "Shift key", true));
         register(keystrokes, true);
 
         HudModule armor = new HudModule("armor", "Armor Status", "Gear durability", Icons.SHIELD);

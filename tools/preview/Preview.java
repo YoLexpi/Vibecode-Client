@@ -100,6 +100,7 @@ public final class Preview {
         ModuleManager.register(hud("clock", "World Clock", "In-game time of day", Icons.CLOCK));
         Module keystrokes = hud("keystrokes", "Keystrokes", "Movement keys", Icons.KEYBOARD);
         keystrokes.addSetting(new BoolSetting("mouse", "Mouse buttons", true));
+        keystrokes.addSetting(new BoolSetting("shift", "Shift key", true));
         ModuleManager.register(keystrokes);
         Module armor = hud("armor", "Armor Status", "Gear durability", Icons.SHIELD);
         armor.addSetting(new BoolSetting("percent", "Durability %", true));
@@ -174,6 +175,7 @@ public final class Preview {
     }
 
     static void renderHud(File out, String name, float scale) throws Exception {
+        Toasts.clear();
         Appearance.setHudScale(scale);
         int w = 1280;
         int h = 720;
@@ -280,6 +282,7 @@ public final class Preview {
     }
 
     static void renderHudEditor(File out, String name, float scale) throws Exception {
+        Toasts.clear();
         Appearance.setHudScale(scale);
         int w = 1280;
         int h = 720;
@@ -354,7 +357,7 @@ public final class Preview {
 
         @Override
         public boolean keyDown(int glfwKey) {
-            return glfwKey == 87 || glfwKey == 68;
+            return glfwKey == 87 || glfwKey == 68 || glfwKey == 340;
         }
 
         private final List<Object> gear = new ArrayList<>(List.of(
@@ -387,9 +390,10 @@ public final class Preview {
             return List.of(
                     new HudData.Effect("Strength", 1, 92, HudData.Effect.Kind.BENEFICIAL),
                     new HudData.Effect("Speed", 0, 48, HudData.Effect.Kind.BENEFICIAL),
-                    new HudData.Effect("Regeneration", 1, 12, HudData.Effect.Kind.BENEFICIAL),
-                    new HudData.Effect("Slowness", 0, 35, HudData.Effect.Kind.HARMFUL),
-                    new HudData.Effect("Night Vision", 0, -1, HudData.Effect.Kind.NEUTRAL));
+                    new HudData.Effect("Regeneration", 1, 7, HudData.Effect.Kind.BENEFICIAL),
+                    new HudData.Effect("Haste", 1, 3, HudData.Effect.Kind.BENEFICIAL),
+                    new HudData.Effect("Night Vision", 0, -1, HudData.Effect.Kind.NEUTRAL),
+                    new HudData.Effect("Slowness", 0, 35, HudData.Effect.Kind.HARMFUL));
         }
 
         @Override

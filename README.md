@@ -46,9 +46,9 @@ fight — plus the quality-of-life modules you actually use.
   so module names and descriptions always stay inside their cards.
 - **A HUD you can move.** Open the HUD category, press the drag icon and drag any element. Edges snap,
   positions are saved as screen fractions, and a single click resets the layout. Elements carry their
-  own options too: keystrokes can show mouse CPS (buttons light up while held), armour prints
-  durability percentages and frames anything about to break, and potion status can list only buffs or
-  only debuffs. Holding the zoom key shows its strength under the crosshair.
+  own options too: keystrokes can show a shift row plus mouse CPS (buttons light up while held),
+  armour prints durability percentages and frames anything about to break, and potion status can list
+  only buffs or only debuffs. Holding the zoom key shows its strength under the crosshair.
 - **Size it to your screen.** One slider scales the whole overlay from 80% to 145% — chips, text,
   spacing and toasts grow together, while every element keeps the position you gave it.
 - **Setups in one click.** Profiles save everything at once — modules, their settings, keybinds,
@@ -60,7 +60,8 @@ fight — plus the quality-of-life modules you actually use.
   toasts. The same page sets how solid the HUD chips are, how large the overlay is drawn and whether
   toggles show a notification.
 - **Effects at a glance.** Potion Status lists every active effect with its level and a live timer,
-  tinted by whether it helps or hurts, soonest to expire on top — no vanilla inventory pause needed.
+  tinted by whether it helps or hurts, soonest to expire on top. Timers turn amber under 30 seconds
+  and pulse red under five, with the expiring row washed behind — no vanilla inventory pause needed.
 - **Feedback, not noise.** Toggling a module slides in a small card bottom-right; hovering a clipped
   label or a control explains it in a tooltip instead of overlapping the next card.
 - **Lightweight.** Client side only, no background services, no config server; the jar is about

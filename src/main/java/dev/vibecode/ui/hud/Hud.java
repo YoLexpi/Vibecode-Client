@@ -198,7 +198,7 @@ public final class Hud {
     // ---- elements ---------------------------------------------------------
 
     private float watermarkWidth(Canvas c) {
-        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.7", 6.2f, false) + 9;
+        return 8 + 14 + 6 + c.textWidth("VIBECODE", 8.4f, true) + 4 + c.textWidth("1.8", 6.2f, false) + 9;
     }
 
     private float watermark(Canvas c, float x, float y) {
@@ -212,7 +212,7 @@ public final class Hud {
         c.text("V", x + 8 + (12 - c.textWidth("V", 8f, true)) / 2f, y + 4 + (12 - c.textHeight(8f)) / 2f - 0.5f,
                 8f, true, 0xFFFFFFFF);
         c.text("VIBECODE", x + 26, y + (h - c.textHeight(8.4f)) / 2f, 8.4f, true, Theme.TEXT);
-        c.text("1.7", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
+        c.text("1.8", x + 26 + textW + 4, y + (h - c.textHeight(6.2f)) / 2f + 1, 6.2f, false, Theme.TEXT_MUTED);
         return h;
     }
 
@@ -278,7 +278,8 @@ public final class Hud {
         float gap = 3f;
         float blockW = keySize * 3 + gap * 2;
         boolean mouse = bool("keystrokes", "mouse", true);
-        float blockH = keySize * 3 + gap * 2 + (mouse ? keySize + gap : 0f);
+        boolean shift = bool("keystrokes", "shift", true);
+        float blockH = keySize * 3 + gap * 2 + (shift ? keySize + gap : 0f) + (mouse ? keySize + gap : 0f);
         float[] at = place("keystrokes", screenW - PAD - blockW, screenH - PAD - blockH,
                 blockW, blockH, screenW, screenH);
         float x = at[0];
@@ -289,9 +290,12 @@ public final class Hud {
         key(c, x + keySize + gap, y + keySize + gap, keySize, "S", data.keyDown(83));
         key(c, x + (keySize + gap) * 2, y + keySize + gap, keySize, "D", data.keyDown(68));
         key(c, x, y + (keySize + gap) * 2, blockW, "SPACE", data.keyDown(32));
+        if (shift) {
+            key(c, x, y + (keySize + gap) * 3, blockW, "SHIFT", data.keyDown(340) || data.keyDown(344));
+        }
         if (mouse) {
             float half = (blockW - gap) / 2f;
-            float mouseY = y + (keySize + gap) * 3;
+            float mouseY = y + (keySize + gap) * (shift ? 4f : 3f);
             cpsKey(c, x, mouseY, half, keySize, "LMB", data.cpsLeft(), data.mouseDown(0));
             cpsKey(c, x + half + gap, mouseY, half, keySize, "RMB", data.cpsRight(), data.mouseDown(1));
         }
@@ -430,11 +434,13 @@ public final class Hud {
                 .thenComparingInt(effect -> effect.seconds() < 0 ? Integer.MAX_VALUE : effect.seconds())
                 .thenComparing(HudData.Effect::name));
         int shown = Math.min(6, effects.size());
+        long now = System.currentTimeMillis();
         float needed = 0;
         for (int i = 0; i < shown; i++) {
             HudData.Effect effect = effects.get(i);
+            boolean expiring = effect.seconds() >= 0 && effect.seconds() <= 10;
             needed = Math.max(needed, c.textWidth(effectLabel(effect), 7f, true)
-                    + c.textWidth(effectTime(effect), 6.2f, false) + 30f);
+                    + c.textWidth(effectTime(effect), 6.2f, expiring) + 30f);
         }
         float w = Math.max(108f, needed);
         float rowH = 12.5f;
@@ -449,10 +455,23 @@ public final class Hud {
         for (int i = 0; i < shown; i++) {
             HudData.Effect effect = effects.get(i);
             String time = effectTime(effect);
-            float labelSpace = w - 16f - 8f - c.textWidth(time, 6.2f, false) - 8f;
-            c.roundRect(at[0] + 8, y + 3.2f, 3.6f, 3.6f, 1.8f, effectColor(effect.kind()));
+            boolean expiring = effect.seconds() >= 0 && effect.seconds() <= 10;
+            boolean hot = effect.seconds() >= 0 && effect.seconds() <= 5;
+            if (expiring) {
+                // a soft wash behind the row makes a nearly-gone effect stand out
+                c.roundRect(at[0] + 4, y - 1.2f, w - 8, rowH - 1.6f, 4f,
+                        Appearance.tint(hot ? 0x26E5484D : 0x14E5484D));
+            }
+            float labelSpace = w - 16f - 8f - c.textWidth(time, 6.2f, expiring) - 8f;
+            float dot = 3.6f;
+            if (hot) {
+                float pulse = (float) (0.5 + 0.5 * Math.sin(now / 110.0));
+                dot = 3.2f + pulse * 1.6f;
+            }
+            c.roundRect(at[0] + 8 + (3.6f - dot) / 2f, y + 3.2f + (3.6f - dot) / 2f, dot, dot, dot / 2f,
+                    effectColor(effect.kind()));
             c.text(c.fit(effectLabel(effect), labelSpace, 7f, true), at[0] + 16, y, 7f, true, Theme.TEXT);
-            c.textRight(time, at[0] + w - 8, y + 0.6f, 6.2f, false, Theme.TEXT_MUTED);
+            c.textRight(time, at[0] + w - 8, y + 0.6f, 6.2f, expiring, effectTimeColor(effect, now));
             y += rowH;
         }
         if (overflow > 0) {
@@ -482,6 +501,22 @@ public final class Hud {
             return "inf";
         }
         return String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
+    }
+
+    /** Muted normally, amber near the end, a red pulse in the last seconds. */
+    private static int effectTimeColor(HudData.Effect effect, long now) {
+        int seconds = effect.seconds();
+        if (seconds < 0) {
+            return Theme.TEXT_MUTED;
+        }
+        if (seconds <= 5) {
+            float pulse = (float) (0.5 + 0.5 * Math.sin(now / 110.0));
+            return Theme.lerp(0xFFE5484D, 0xFFFF9BA0, pulse);
+        }
+        if (seconds <= 10) {
+            return Theme.RED;
+        }
+        return seconds <= 30 ? Theme.YELLOW : Theme.TEXT_MUTED;
     }
 
     private static int effectColor(HudData.Effect.Kind kind) {
