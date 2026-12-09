@@ -45,9 +45,10 @@ fight — plus the quality-of-life modules you actually use.
 - **No text overflow.** Every label is measured against its own box and truncated with an ellipsis,
   so module names and descriptions always stay inside their rows.
 - **A menu that feels like a launcher, not a cheat sheet.** Categories sit in a sidebar with a search
-  field, every mod is one calm row with a switch, and settings open on their own page. Search matches
-  names, descriptions and category names, and every result carries a small category tag. No neon
-  cards, no wall of gradients.
+  field, every mod is one calm row with a switch, and settings open on their own page. Search ranks
+  the best match first, accepts words in any order, looks at names, descriptions and categories, and
+  every result carries a small category tag. Press `/` to jump into the field and Enter to open the
+  top result. No neon cards, no wall of gradients.
 - **A HUD you can move.** Open the HUD category, press the drag icon and drag any element. Edges snap,
   positions are saved as screen fractions, and a single click resets the layout. Elements carry their
   own options too: keystrokes can show a shift row plus mouse CPS (buttons light up while held),
@@ -79,9 +80,10 @@ fight — plus the quality-of-life modules you actually use.
 - **Small things that win fights.** Auto Tool swaps to the fastest hotbar tool the moment you swing,
   Auto Respawn clicks through the death screen, FPS Boost strips clouds, particles and entity
   shadows, Custom FOV locks a field of view, and Clean HUD hides the vanilla overlay entirely.
-- **Every key in one place.** The **Keys** button in the footer opens a keybind manager that lists all
-  modules grouped by category. Click a row, press the new key, and it saves instantly; the small X
-  (or Esc) clears a bind. No more opening twenty settings pages to fix one conflict.
+- **Every key in one place.** The **Keys** button in the footer opens a keybind manager that lists
+  every module A–Z. Click a row, press the new key, and it saves instantly; the small X (or Esc)
+  clears a bind. Binds used by more than one module turn amber and name the other module, and the
+  footer counts them, so a clash is fixed before it costs a fight.
 - **Size it to your screen.** One slider scales the whole overlay from 80% to 145% — chips, text,
   spacing and toasts grow together, while every element keeps the position you gave it. The potion
   card drops its least urgent rows on a tall scale instead of colliding with the pills above it.
@@ -90,6 +92,9 @@ fight — plus the quality-of-life modules you actually use.
   recording layouts without touching a slider twice.
 - **Star what you use.** Tap the star on a module's settings page and it jumps to the top of its
   category and into the **Starred** view, one click from the header.
+- **Tune without hunting.** A small accent dot marks any option that differs from its default.
+  Right-click that option to reset just that one value, or use the footer Reset to restore the whole
+  module. Every change still saves the moment you make it.
 - **Make it yours.** Six accent themes recolour the whole client at once — menu, HUD, toggles and
   toasts. The same page sets how solid the HUD chips are, how large the overlay is drawn and whether
   toggles show a notification.

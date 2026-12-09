@@ -84,6 +84,7 @@ public final class Preview {
         fullbright.addSetting(new ModeSetting("mode", "Brightness", new String[]{"Max", "Night Vision"}, 0));
         Module zoom = new Module("zoom", "Zoom", "Smooth hold-to-zoom", Category.VISUAL, Icons.SEARCH);
         zoom.addSetting(new NumberSetting("factor", "Strength", 4.0, 1.5, 12.0, 0.5, "x"));
+        ((NumberSetting) zoom.settings().get(0)).set(5.0);
         zoom.addSetting(new BoolSetting("scroll", "Scroll to adjust", true));
         zoom.setKey(67);
         zoom.setEnabledSilently(true);
@@ -114,7 +115,7 @@ public final class Preview {
         jump.setKey(32);
         copy.setKey(74);
         smooth.setKey(75);
-        respawn.setKey(78);
+        respawn.setKey(32);
         fpsBoost.setKey(72);
         customFov.setKey(79);
         autoTool.setKey(80);

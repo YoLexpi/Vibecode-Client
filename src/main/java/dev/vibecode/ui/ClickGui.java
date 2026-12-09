@@ -157,6 +157,16 @@ public final class ClickGui {
             cancelListening();
             return true;
         }
+        if (keyCode == 257 && !search.isEmpty() && settingsModule == null && !appearance && !profiles
+                && !keybinds && !waypointsPage && !hudEditor) {
+            List<Module> found = ModuleManager.search(search);
+            if (!found.isEmpty()) {
+                settingsModule = found.get(0);
+                searchFocused = false;
+                scroll = 0;
+                return true;
+            }
+        }
         if (keyCode == 256 && hudEditor) {
             setHudEditor(false);
             return true;
@@ -221,6 +231,12 @@ public final class ClickGui {
             return true;
         }
         if (!searchFocused) {
+            boolean page = appearance || profiles || keybinds || waypointsPage || hudEditor
+                    || settingsModule != null;
+            if (chr == '/' && !page) {
+                searchFocused = true;
+                return true;
+            }
             return false;
         }
         if (chr >= 32 && chr < 127 && search.length() < 24) {
@@ -434,7 +450,7 @@ public final class ClickGui {
                 : ModuleManager.byCategory(category);
         if (starredOnly) {
             modules.removeIf(module -> !module.isFavorite());
-        } else {
+        } else if (!searching) {
             // starred modules float to the top, everything else keeps its order
             modules.sort((a, b) -> Boolean.compare(b.isFavorite(), a.isFavorite()));
         }
@@ -617,6 +633,14 @@ public final class ClickGui {
         String hint = search.isEmpty() ? "Search modules" : c.fit(search, searchW - 56f, 7.2f, false);
         c.text(hint, searchX + 26, searchY + (searchH - c.textHeight(7.2f)) / 2f, 7.2f, false,
                 Theme.scaleAlpha(search.isEmpty() && !searchFocused ? Theme.TEXT_MUTED : Theme.TEXT, anim));
+        if (search.isEmpty() && !searchFocused) {
+            float chipW = 15f;
+            float chipX = searchX + searchW - chipW - 6f;
+            float chipY = searchY + (searchH - 15f) / 2f;
+            c.roundRect(chipX, chipY, chipW, 15f, 4f, Theme.scaleAlpha(0x12FFFFFF, anim));
+            c.textCentered("/", chipX + chipW / 2f, chipY + (15f - c.textHeight(6.2f)) / 2f, 6.2f, false,
+                    Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        }
         if (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0) {
             float caret = Math.min(searchX + searchW - 24f,
                     searchX + 26 + c.textWidth(search, 7.2f, false) + 1f);
@@ -634,7 +658,7 @@ public final class ClickGui {
         }
         hits.add(new Hit(searchX, searchY, searchW, searchH, null, () -> searchFocused = true));
         if (searchHover || searchFocused) {
-            tooltip("Search", "Filters every module by name", "Esc clears the text");
+            tooltip("Search", "Ranks every module by its best match", "Enter opens the top result");
         }
 
         Draw.divider(c, rx + padX, py + 96, rw - padX * 2, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
@@ -838,25 +862,34 @@ public final class ClickGui {
                     Theme.scaleAlpha(Theme.lerp(Theme.TEXT_MUTED, Theme.ACCENT, hov), anim));
             c.text(c.fit(module.name(), CONTENT_W - 150, 7.8f, true), cx + 30f, rowY + 4.5f, 7.8f, true,
                     Theme.scaleAlpha(Theme.TEXT, anim));
-            c.text(module.category().label.toUpperCase(java.util.Locale.ROOT), cx + 30f, rowY + 16f, 5.8f,
-                    false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+            boolean bound = module.key() != Module.UNBOUND;
+            List<Module> shared = bound ? ModuleManager.sharingKey(module, module.key()) : List.of();
+            boolean conflict = !shared.isEmpty();
+            if (conflict && listeningModule != module) {
+                String extra = shared.size() > 1 ? " +" + (shared.size() - 1) : "";
+                c.text(c.fit("SHARED \u00b7 " + shared.get(0).name() + extra, CONTENT_W - 160, 5.8f, true),
+                        cx + 30f, rowY + 16f, 5.8f, true, Theme.scaleAlpha(Theme.YELLOW, anim));
+            } else {
+                c.text(module.category().label.toUpperCase(java.util.Locale.ROOT), cx + 30f, rowY + 16f, 5.8f,
+                        false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+            }
             c.rect(cx + 30f, rowY + rowH - 1, CONTENT_W - 42f, 1f, Theme.scaleAlpha(0x0AFFFFFF, anim));
 
-            boolean bound = module.key() != Module.UNBOUND;
             float keyW = 76f;
             float keyX = cx + CONTENT_W - keyW - 8f;
             float keyY = rowY + (rowH - 19) / 2f;
             boolean keyHover = inside(mx, my, keyX, keyY, keyW, 19);
             c.roundRect(keyX, keyY, keyW, 19, 8f, Theme.scaleAlpha(listening ? Theme.ACCENT_OUTLINE
+                    : conflict ? Theme.YELLOW
                     : Theme.lerp(Theme.STROKE_SOFT, Theme.STROKE, keyHover ? 1f : 0f), anim));
-            c.roundRect(keyX, keyY, keyW, 19, 8f, Theme.scaleAlpha(listening ? Theme.ACCENT_SOFT
+            c.roundRect(keyX + 1, keyY + 1, keyW - 2, 17, 7f, Theme.scaleAlpha(listening ? Theme.ACCENT_SOFT
                     : Theme.lerp(Theme.INPUT, Theme.INPUT_HOVER, keyHover ? 1f : 0f), anim));
             c.icon(Icons.KEYBOARD, keyX + 8, keyY + 5.5f, 8f, Theme.scaleAlpha(listening ? Theme.ACCENT
                     : bound ? Theme.TEXT_DIM : Theme.TEXT_MUTED, anim));
             String label = listening ? "Press a key" : Keys.name(module.key());
             c.text(c.fit(label, keyW - 24, 6.6f, true), keyX + 20, keyY + (19 - c.textHeight(6.6f)) / 2f,
-                    6.6f, true, Theme.scaleAlpha(listening ? Theme.TEXT : bound ? Theme.TEXT : Theme.TEXT_MUTED,
-                            anim));
+                    6.6f, true, Theme.scaleAlpha(conflict ? Theme.YELLOW
+                            : listening ? Theme.TEXT : bound ? Theme.TEXT : Theme.TEXT_MUTED, anim));
 
             if (bound && !listening) {
                 float clearX = keyX - 20f;
@@ -883,7 +916,9 @@ public final class ClickGui {
                 listeningSetting = null;
             }));
             if (hovered && listeningModule != module) {
-                tooltip(module.name(), module.description(), "Click, then press its new key");
+                tooltip(module.name(), module.description(), conflict
+                        ? "Shared with " + shared.get(0).name()
+                        : "Click, then press its new key");
             }
         }
         c.popClip();
@@ -896,16 +931,24 @@ public final class ClickGui {
         }
 
         int bound = 0;
+        int sharedBinds = 0;
         for (Module module : ModuleManager.all()) {
             if (module.key() != Module.UNBOUND) {
                 bound++;
+                if (!ModuleManager.sharingKey(module, module.key()).isEmpty()) {
+                    sharedBinds++;
+                }
             }
         }
         float footerY = cy + panelH - 26f;
         Draw.divider(c, cx, footerY - 7, CONTENT_W, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
         c.icon(Icons.KEYBOARD, cx, footerY, 7.5f, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
-        c.text(bound + " of " + ModuleManager.all().size() + " modules bound", cx + 11, footerY + 0.3f, 6.4f,
-                false, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+        String boundText = bound + " of " + ModuleManager.all().size() + " modules bound";
+        c.text(boundText, cx + 11, footerY + 0.3f, 6.4f, false, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+        if (sharedBinds > 0) {
+            c.text("  \u00b7  " + sharedBinds + " shared", cx + 11 + c.textWidth(boundText, 6.4f, false),
+                    footerY + 0.3f, 6.4f, true, Theme.scaleAlpha(Theme.YELLOW, anim));
+        }
         c.textRight("Esc clears a bind", cx + CONTENT_W, footerY + 0.3f, 6.4f, false,
                 Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
     }
@@ -1462,6 +1505,11 @@ public final class ClickGui {
             boolean hovered = inside(mx, my, cx, rowY, CONTENT_W, rowH);
             if (setting instanceof NumberSetting number) {
                 c.text(setting.name(), cx, rowY + 2, 7.6f, true, Theme.scaleAlpha(Theme.TEXT, anim));
+                if (!setting.isDefault()) {
+                    c.roundRect(cx + c.textWidth(setting.name(), 7.6f, true) + 6f,
+                            rowY + 2 + c.textHeight(7.6f) / 2f - 1.5f, 3f, 3f, 1.5f,
+                            Theme.scaleAlpha(Theme.ACCENT, anim));
+                }
                 c.textRight(number.displayValue(), cx + CONTENT_W, rowY + 2, 7f, false,
                         Theme.scaleAlpha(Theme.TEXT_DIM, anim));
                 float trackX = cx + 3;
@@ -1473,25 +1521,46 @@ public final class ClickGui {
                     dragW = trackW;
                     number.setFraction((mx0 - trackX) / trackW);
                 }, null));
+                if (hovered) {
+                    tooltip(setting.name(), "Drag to change  \u00b7  right-click resets", null);
+                }
             } else if (setting instanceof BoolSetting bool) {
                 c.text(setting.name(), cx + 1, rowY + (rowH - c.textHeight(7.6f)) / 2f, 7.6f, false,
                         Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+                if (!setting.isDefault()) {
+                    c.roundRect(cx + 1 + c.textWidth(setting.name(), 7.6f, false) + 6f,
+                            rowY + (rowH - 3f) / 2f, 3f, 3f, 1.5f, Theme.scaleAlpha(Theme.ACCENT, anim));
+                }
                 float tw = 24;
                 Draw.toggle(c, cx + CONTENT_W - tw, rowY + (rowH - 13) / 2f, tw, 13,
                         animate("set:" + module.id() + setting.id(), bool.get(), dt));
                 hits.add(new Hit(cx, rowY, CONTENT_W, rowH, null, bool::toggle));
+                if (hovered) {
+                    tooltip(setting.name(), "Click to turn it " + (bool.get() ? "off" : "on"),
+                            "Right-click resets");
+                }
             } else if (setting instanceof ModeSetting mode) {
                 c.text(setting.name(), cx + 1, rowY + (rowH - c.textHeight(7.6f)) / 2f, 7.6f, false,
                         Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+                if (!setting.isDefault()) {
+                    c.roundRect(cx + 1 + c.textWidth(setting.name(), 7.6f, false) + 6f,
+                            rowY + (rowH - 3f) / 2f, 3f, 3f, 1.5f, Theme.scaleAlpha(Theme.ACCENT, anim));
+                }
                 float pw = 78;
                 float px2 = cx + CONTENT_W - pw;
                 float py2 = rowY + (rowH - 19) / 2f;
                 Draw.pill(c, px2, py2, pw, 19, mode.get(), 6.8f, true, false);
                 hits.add(new Hit(px2, py2, pw, 19, null, mode::cycle));
                 if (inside(mx, my, px2, py2, pw, 19)) {
-                    tooltip(setting.name(), "Click to cycle through the options",
+                    tooltip(setting.name(), "Click to cycle the options  \u00b7  right-click resets",
                             String.join(" | ", mode.options()));
                 }
+            }
+            if (!setting.isDefault()) {
+                hits.add(new Hit(cx, rowY, CONTENT_W, rowH, null, () -> {
+                    setting.reset();
+                    ModuleManager.saveSoon();
+                }, 2));
             }
             if (rowY < cy + panelH - FOOTER_H) {
                 Draw.divider(c, cx, rowY - 1, CONTENT_W, Theme.scaleAlpha(0x12FFFFFF, anim));
@@ -1538,15 +1607,22 @@ public final class ClickGui {
                                   double mx, double my, float anim, float dt) {
         c.text("Keybind", cx + 1, rowY + (rowH - c.textHeight(7.6f)) / 2f, 7.6f, false,
                 Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+        List<Module> shared = module.key() == Module.UNBOUND ? List.of()
+                : ModuleManager.sharingKey(module, module.key());
+        boolean conflict = !shared.isEmpty() && listeningModule != module;
         String label = listeningModule == module ? "Press a key" : Keys.name(module.key());
         float pw = 88;
         float px = cx + CONTENT_W - pw;
         float py = rowY + (rowH - 19) / 2f;
         Draw.pill(c, px, py, pw, 19, "", 6.8f, true, listeningModule == module);
+        if (conflict) {
+            c.roundRect(px, py, pw, 19, 9.5f, Theme.scaleAlpha(Theme.YELLOW, 0.35f * anim));
+        }
         c.icon(Icons.KEYBOARD, px + 8, py + 5.5f, 8f,
                 Theme.scaleAlpha(listeningModule == module ? Theme.ACCENT : Theme.TEXT_MUTED, anim));
         c.text(label, px + 21, py + (19 - c.textHeight(6.8f)) / 2f, 6.8f, true,
-                Theme.scaleAlpha(listeningModule == module ? Theme.TEXT : Theme.TEXT_DIM, anim));
+                Theme.scaleAlpha(conflict ? Theme.YELLOW
+                        : listeningModule == module ? Theme.TEXT : Theme.TEXT_DIM, anim));
         boolean hovered = inside(mx, my, px, py, pw, 19);
         float glow = animate("bind:" + module.id(), hovered, dt);
         if (glow > 0.4f && listeningModule != module) {
@@ -1557,7 +1633,9 @@ public final class ClickGui {
             listeningSetting = null;
         }));
         if (hovered && listeningModule != module) {
-            tooltip("Keybind", "Click, then press the key you want", "Esc clears the bind");
+            tooltip("Keybind", "Click, then press the key you want", conflict
+                    ? "Also bound to " + shared.get(0).name()
+                    : "Esc clears the bind");
         }
     }
 

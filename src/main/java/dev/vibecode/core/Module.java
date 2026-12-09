@@ -164,5 +164,6 @@ public class Module {
         for (Setting setting : settings) {
             setting.reset();
         }
+        ModuleManager.saveSoon();
     }
 }
