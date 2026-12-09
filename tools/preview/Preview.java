@@ -53,18 +53,18 @@ public final class Preview {
         register();
         seedWaypoints();
 
-        // 1280x720 screen at GUI scale 2 -> 640x360 logical
-        renderClickGui(out, "clickgui-visual.png", 1280, 720, Category.VISUAL, null, -1, -1);
-        renderClickGui(out, "clickgui-hud.png", 1280, 720, Category.HUD, null, 300, 200);
-        renderClickGui(out, "clickgui-settings.png", 1280, 720, Category.VISUAL, "zoom", 380, 260);
-        renderClickGui(out, "clickgui-movement.png", 1280, 720, Category.MOVEMENT, null, -1, -1);
-        renderClickGui(out, "clickgui-starred.png", 1280, 720, Category.VISUAL, null, 400, 300, true);
+        // 1920x1080 screen at GUI scale 2 -> 960x540 logical
+        renderClickGui(out, "clickgui-visual.png", 1920, 1080, Category.VISUAL, null, -1, -1);
+        renderClickGui(out, "clickgui-hud.png", 1920, 1080, Category.HUD, null, 470, 300);
+        renderClickGui(out, "clickgui-settings.png", 1920, 1080, Category.VISUAL, "zoom", 700, 220);
+        renderClickGui(out, "clickgui-movement.png", 1920, 1080, Category.MOVEMENT, null, -1, -1);
+        renderClickGui(out, "clickgui-starred.png", 1920, 1080, Category.VISUAL, null, 700, 250, true);
         renderHud(out, "hud.png", 1f);
         renderHud(out, "hud-large.png", 1.3f);
         renderHudEditor(out, "hud-editor.png", 1.25f);
         renderAppearance(out, "clickgui-appearance.png");
-        renderProfiles(out, "clickgui-profiles.png", 500, 380);
-        renderKeybinds(out, "clickgui-keybinds.png", 520, 300);
+        renderProfiles(out, "clickgui-profiles.png", -1, -1);
+        renderKeybinds(out, "clickgui-keybinds.png", -1, -1);
         renderWaypoints(out, "clickgui-waypoints.png", -1, -1);
     }
 
@@ -265,8 +265,8 @@ public final class Preview {
 
     /** Appearance page shown with the Rose accent so the recolour is obvious. */
     static void renderAppearance(File out, String name) throws Exception {
-        int w = 1280;
-        int h = 720;
+        int w = 1920;
+        int h = 1080;
         Theme.setPalette(4);
         BufferedImage scratch = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         Graphics2D sg = scratch.createGraphics();
@@ -277,7 +277,7 @@ public final class Preview {
         gui.open();
         gui.openAppearance();
         for (int i = 0; i < 24; i++) {
-            gui.render(warmup, w / 2, h / 2, 500, 250, 0.05f);
+            gui.render(warmup, w / 2, h / 2, 700, 215, 0.05f);
         }
         sg.dispose();
 
@@ -286,7 +286,7 @@ public final class Preview {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         paintGameBackdrop(g, w, h);
-        gui.render(new AwtCanvas(g, 2f), w / 2, h / 2, 500, 250, 0f);
+        gui.render(new AwtCanvas(g, 2f), w / 2, h / 2, 700, 215, 0f);
         g.dispose();
         ImageIO.write(image, "png", new File(out, name));
         System.out.println("wrote " + name);
@@ -295,8 +295,8 @@ public final class Preview {
 
     /** Keybind manager with a few live binds so every row state is visible. */
     static void renderKeybinds(File out, String name, double mouseX, double mouseY) throws Exception {
-        int w = 1280;
-        int h = 720;
+        int w = 1920;
+        int h = 1080;
         BufferedImage scratch = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         Graphics2D sg = scratch.createGraphics();
         sg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -323,8 +323,8 @@ public final class Preview {
 
     /** Waypoint manager with three saved places and no hover, so rows read cleanly. */
     static void renderWaypoints(File out, String name, double mouseX, double mouseY) throws Exception {
-        int w = 1280;
-        int h = 720;
+        int w = 1920;
+        int h = 1080;
         BufferedImage scratch = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         Graphics2D sg = scratch.createGraphics();
         sg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -376,8 +376,8 @@ public final class Preview {
                 return saved.remove(profile);
             }
         });
-        int w = 1280;
-        int h = 720;
+        int w = 1920;
+        int h = 1080;
         BufferedImage scratch = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         Graphics2D sg = scratch.createGraphics();
         sg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);

@@ -24,17 +24,16 @@ import java.util.function.DoubleConsumer;
  * Engine agnostic (see Canvas) so it can be rendered headlessly for previews.
  */
 public final class ClickGui {
-    public static final float PANEL_W = 520f;
-    private static final float MIN_H = 212f;
-    private static final float MAX_H = 336f;
-    private static final float RAIL_W = 124f;
-    private static final float RAIL_PAD = 5f;
-    private static final float CONTENT_X = 140f;
-    private static final float CONTENT_W = PANEL_W - CONTENT_X - 16f;
-    private static final float CARD_H = 44f;
-    private static final float CARD_GAP = 8f;
-    private static final float GRID_TOP = 52f;
-    private static final float FOOTER_H = 36f;
+    public static final float PANEL_W = 596f;
+    private static final float MIN_H = 300f;
+    private static final float MAX_H = 438f;
+    private static final float RAIL_W = 174f;
+    private static final float CONTENT_X = 196f;
+    private static final float CONTENT_W = PANEL_W - CONTENT_X - 20f;
+    private static final float ROW_H = 46f;
+    private static final float ROW_GAP = 3f;
+    private static final float GRID_TOP = 62f;
+    private static final float FOOTER_H = 44f;
 
     private boolean open;
     private float openAnim;
@@ -437,34 +436,33 @@ public final class ClickGui {
 
     private float desiredHeight() {
         if (keybinds) {
-            return 300f;
+            return 400f;
         }
         if (waypointsPage) {
-            return 300f;
+            return 356f;
         }
         if (profiles) {
-            return 300f;
+            return 356f;
         }
         if (appearance) {
-            return 264f;
+            return 300f;
         }
         if (settingsModule != null) {
-            float h = 56f;
+            float h = GRID_TOP + 27f;
             List<Setting> settings = settingsModule.settings();
             if (settings.isEmpty()) {
-                h += 76f;
+                h += 92f;
             } else {
                 for (Setting setting : settings) {
-                    h += setting instanceof NumberSetting ? 34f : 27f;
+                    h += setting instanceof NumberSetting ? 38f : 31f;
                 }
-                h += 8f;
+                h += 10f;
             }
             h += FOOTER_H;
             return Math.max(MIN_H, Math.min(MAX_H, h));
         }
-        int rows = Math.max(1, (visibleModules().size() + 1) / 2);
-        // the extra few pixels keep the last card's rounded border off the footer divider
-        float h = GRID_TOP + rows * (CARD_H + CARD_GAP) - CARD_GAP + FOOTER_H + 4f;
+        int rows = Math.max(1, visibleModules().size());
+        float h = GRID_TOP + rows * (ROW_H + ROW_GAP) - ROW_GAP + FOOTER_H;
         return Math.max(MIN_H, Math.min(MAX_H, h));
     }
 
@@ -497,7 +495,7 @@ public final class ClickGui {
             return;
         }
 
-        float wanted = desiredHeight();
+        float wanted = Math.max(MIN_H, Math.min(desiredHeight(), Math.max(240f, screenH - 26f)));
         panelH += (wanted - panelH) * Math.min(1f, dt * 14f);
 
         c.rect(0, 0, screenW, screenH, Theme.scaleAlpha(Theme.BACKDROP, anim));
@@ -508,9 +506,10 @@ public final class ClickGui {
         float px = panelX;
         float py = panelY + slide;
 
-        c.roundRect(px, py + 4, PANEL_W, panelH, 14f, Theme.scaleAlpha(Theme.SHADOW, 1.4f * anim));
-        c.roundRect(px - 6, py + 8, PANEL_W + 12, panelH, 22f, Theme.scaleAlpha(Theme.SHADOW, 0.5f * anim));
-        c.roundRect(px, py, PANEL_W, panelH, 14f, Theme.scaleAlpha(Theme.PANEL, anim));
+        c.roundRect(px - 16, py + 14, PANEL_W + 32, panelH + 10, 26f, Theme.scaleAlpha(Theme.SHADOW, 0.5f * anim));
+        c.roundRect(px, py + 4, PANEL_W, panelH, 16f, Theme.scaleAlpha(Theme.SHADOW, 1.2f * anim));
+        c.roundRect(px, py, PANEL_W, panelH, 16f, Theme.scaleAlpha(0xFF2B3341, anim));
+        c.roundRect(px + 1, py + 1, PANEL_W - 2, panelH - 2, 15.5f, Theme.scaleAlpha(Theme.PANEL, anim));
 
         renderRail(c, px, py, mouseX, mouseY, anim, dt);
         renderContent(c, px, py, mouseX, mouseY, anim, dt);
@@ -581,44 +580,69 @@ public final class ClickGui {
     }
 
     private void renderRail(Canvas c, float px, float py, double mx, double my, float anim, float dt) {
-        float rx = px + RAIL_PAD;
-        float ry = py + RAIL_PAD;
+        float rx = px;
         float rw = RAIL_W;
-        float rh = panelH - RAIL_PAD * 2;
-        c.roundRect(rx, ry, rw, rh, 11f, Theme.scaleAlpha(Theme.PANEL_RAIL, anim));
+        c.roundRect(rx, py, rw, panelH, 16f, Theme.scaleAlpha(Theme.PANEL_RAIL, anim));
+        c.rect(rx + rw - 16f, py, 16f, panelH, Theme.scaleAlpha(Theme.PANEL_RAIL, anim));
+        c.rect(rx + rw, py + 1, 1f, panelH - 2, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
 
-        Draw.gradientChip(c, rx + 10, ry + 12, 22, 7);
-        c.text("V", rx + 10 + (22 - c.textWidth("V", 12.5f, true)) / 2f,
-                ry + 12 + (22 - c.textHeight(12.5f)) / 2f - 0.5f, 12.5f, true, 0xFFFFFFFF);
-        c.text("VIBECODE", rx + 38, ry + 11, 9f, true, Theme.scaleAlpha(Theme.TEXT, anim));
-        c.text("1.21.11", rx + 38, ry + 23.5f, 6.2f, false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        float padX = 18f;
+        Draw.gradientChip(c, rx + padX, py + 18, 24, 7.5f);
+        c.text("V", rx + padX + (24 - c.textWidth("V", 12.5f, true)) / 2f,
+                py + 18 + (24 - c.textHeight(12.5f)) / 2f - 0.5f, 12.5f, true, 0xFFFFFFFF);
+        c.text("VIBECODE", rx + padX + 32, py + 19, 10.5f, true, Theme.scaleAlpha(Theme.TEXT, anim));
+        c.text("1.21.11  \u00b7  Fabric", rx + padX + 32, py + 33, 6.2f, false,
+                Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
 
-        Draw.divider(c, rx + 10, ry + 43, rw - 20, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
+        searchX = rx + padX;
+        searchY = py + 56;
+        searchW = rw - padX * 2;
+        searchH = 28;
+        boolean searchHover = inside(mx, my, searchX, searchY, searchW, searchH);
+        float searchGlow = animate("searchfield", searchHover, dt);
+        c.roundRect(searchX, searchY, searchW, searchH, 9f, Theme.scaleAlpha(searchFocused
+                ? Theme.ACCENT_OUTLINE
+                : Theme.lerp(Theme.STROKE_SOFT, Theme.STROKE, searchGlow), anim));
+        c.roundRect(searchX + 1, searchY + 1, searchW - 2, searchH - 2, 8.5f,
+                Theme.scaleAlpha(Theme.lerp(Theme.INPUT, Theme.INPUT_HOVER, searchGlow), anim));
+        c.icon(Icons.SEARCH, searchX + 10, searchY + (searchH - 9.5f) / 2f, 9.5f,
+                Theme.scaleAlpha(searchFocused || !search.isEmpty() ? Theme.ACCENT : Theme.TEXT_MUTED, anim));
+        String hint = search.isEmpty() ? "Search modules" : c.fit(search, searchW - 40f, 7.2f, false);
+        c.text(hint, searchX + 26, searchY + (searchH - c.textHeight(7.2f)) / 2f, 7.2f, false,
+                Theme.scaleAlpha(search.isEmpty() && !searchFocused ? Theme.TEXT_MUTED : Theme.TEXT, anim));
+        if (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0) {
+            float caret = Math.min(searchX + searchW - 12f,
+                    searchX + 26 + c.textWidth(search, 7.2f, false) + 1f);
+            c.rect(caret, searchY + 8, 1f, searchH - 16, Theme.scaleAlpha(Theme.ACCENT, anim));
+        }
+        hits.add(new Hit(searchX, searchY, searchW, searchH, null, () -> searchFocused = true));
+        if (searchHover || searchFocused) {
+            tooltip("Search", "Filters every module by name", "Esc clears the text");
+        }
 
-        float navY = ry + 51;
+        Draw.divider(c, rx + padX, py + 96, rw - padX * 2, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
+
+        float navY = py + 106;
         for (Category cat : Category.values()) {
-            float nx = rx + 7;
-            float nw = rw - 14;
-            float nh = 27;
-            boolean active = category == cat && settingsModule == null
-                    && !appearance && !profiles && !keybinds && !waypointsPage && !hudEditor;
+            float nx = rx + 10;
+            float nw = rw - 20;
+            float nh = 33;
+            boolean active = category == cat && settingsModule == null && !appearance && !profiles
+                    && !keybinds && !waypointsPage && !hudEditor && !starredOnly && search.isEmpty();
             float hov = animate("nav:" + cat.name(), inside(mx, my, nx, navY, nw, nh), dt);
             if (active) {
-                c.roundRect(nx, navY, nw, nh, 8f, Theme.scaleAlpha(Theme.ACCENT_SOFT, anim));
-                c.roundRect(nx + 1, navY + 8, 2.2f, nh - 16, 1.1f, Theme.scaleAlpha(Theme.ACCENT, anim));
+                c.roundRect(nx, navY, nw, nh, 9f, Theme.scaleAlpha(Theme.ACCENT_SOFT, anim));
             } else if (hov > 0.01f) {
-                c.roundRect(nx, navY, nw, nh, 8f, Theme.scaleAlpha(Theme.CARD_HOVER, anim * hov));
+                c.roundRect(nx, navY, nw, nh, 9f, Theme.scaleAlpha(0x0FFFFFFF, anim * hov));
             }
             int iconColor = active ? Theme.ACCENT : Theme.lerp(Theme.TEXT_MUTED, Theme.TEXT_DIM, hov);
             int textColor = active ? Theme.TEXT : Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, hov);
-            c.icon(cat.icon, nx + 11, navY + (nh - 10.5f) / 2f, 10.5f, Theme.scaleAlpha(iconColor, anim));
-            c.text(cat.label, nx + 28, navY + (nh - c.textHeight(8f)) / 2f, 8f, active,
+            c.icon(cat.icon, nx + 12, navY + (nh - 12f) / 2f, 12f, Theme.scaleAlpha(iconColor, anim));
+            c.text(cat.label, nx + 31, navY + (nh - c.textHeight(8.2f)) / 2f, 8.2f, active,
                     Theme.scaleAlpha(textColor, anim));
-            if (!active) {
-                c.textRight(String.valueOf(ModuleManager.byCategory(cat).size()), nx + nw - 9,
-                        navY + (nh - c.textHeight(6.5f)) / 2f, 6.5f, false,
-                        Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
-            }
+            c.textRight(String.valueOf(ModuleManager.byCategory(cat).size()), nx + nw - 11,
+                    navY + (nh - c.textHeight(6.6f)) / 2f, 6.6f, false,
+                    Theme.scaleAlpha(active ? Theme.ACCENT : Theme.TEXT_MUTED, anim));
             hits.add(new Hit(nx, navY, nw, nh, null, () -> {
                 category = cat;
                 settingsModule = null;
@@ -631,13 +655,18 @@ public final class ClickGui {
             navY += nh + 3;
         }
 
-        float cardY = ry + rh - 32;
-        c.roundRect(rx + 8, cardY, rw - 16, 25, 8f, Theme.scaleAlpha(0xFF12151C, anim));
-        c.icon(Icons.SPARKLE, rx + 16, cardY + 7.5f, 10f, Theme.scaleAlpha(Theme.ACCENT, anim));
-        c.text("Active", rx + 30, cardY + (25 - c.textHeight(6.4f)) / 2f, 6.4f, false,
-                Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
-        c.textRight(String.valueOf(ModuleManager.enabledCount()), rx + rw - 16,
-                cardY + (25 - c.textHeight(7.6f)) / 2f, 7.6f, true, Theme.scaleAlpha(Theme.TEXT, anim));
+        Draw.divider(c, rx + padX, py + panelH - 43, rw - padX * 2, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
+        float footY = py + panelH - 28;
+        boolean toolsPage = appearance || profiles || keybinds || waypointsPage;
+        if (toolsPage) {
+            c.text("Tools", rx + padX, footY, 7.4f, true, Theme.scaleAlpha(Theme.ACCENT, anim));
+            c.textRight("Esc", rx + rw - padX, footY + 0.6f, 6.2f, false,
+                    Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        } else {
+            c.icon(Icons.SPARKLE, rx + padX, footY - 1f, 9f, Theme.scaleAlpha(Theme.ACCENT, anim));
+            c.text(ModuleManager.enabledCount() + " of " + ModuleManager.all().size() + " active",
+                    rx + padX + 15, footY, 6.6f, false, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+        }
     }
 
     private void renderContent(Canvas c, float px, float py, double mx, double my, float anim, float dt) {
@@ -666,168 +695,109 @@ public final class ClickGui {
         List<Module> modules = visibleModules();
         boolean searching = !search.isEmpty() || searchFocused;
         String title = searching ? "Search" : starredOnly ? "Starred" : category.label;
-        // keep the heading clear of the header buttons, however long the label is
-        float headW = CONTENT_W - 250f;
-        c.text(c.fit(title, headW, 12f, true), cx, py + 15, 12f, true, Theme.scaleAlpha(Theme.TEXT, anim));
-        String subtitle = modules.size() + (modules.size() == 1 ? " module" : " modules");
-        if (!searching) {
+        c.text(c.fit(title, CONTENT_W - 140f, 14.5f, true), cx, py + 17, 14.5f, true,
+                Theme.scaleAlpha(Theme.TEXT, anim));
+        String subtitle;
+        if (searching) {
+            subtitle = modules.size() + (modules.size() == 1 ? " result" : " results");
+        } else {
             long on = modules.stream().filter(Module::isEnabled).count();
-            subtitle += "   \u00b7   " + on + " enabled";
+            subtitle = modules.size() + (modules.size() == 1 ? " module" : " modules")
+                    + "   \u00b7   " + on + " on";
         }
-        c.text(c.fit(subtitle, headW, 6.4f, false), cx, py + 30, 6.4f, false,
+        c.text(c.fit(subtitle, CONTENT_W - 140f, 6.8f, false), cx, py + 38, 6.8f, false,
                 Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
 
-        searchX = px + PANEL_W - 16 - 132 - 26;
-        searchY = py + 13;
-        searchW = 132;
-        searchH = 22;
-        c.roundRect(searchX, searchY, searchW, searchH, 8f,
-                Theme.scaleAlpha(searchFocused ? Theme.INPUT_HOVER : Theme.INPUT, anim));
-        c.icon(Icons.SEARCH, searchX + 8, searchY + (searchH - 9f) / 2f, 9f,
-                Theme.scaleAlpha(searchFocused ? Theme.ACCENT : Theme.TEXT_MUTED, anim));
-        float textY = searchY + (searchH - c.textHeight(7.4f)) / 2f;
-        c.text(search.isEmpty() ? "Search" : c.fit(search, searchW - 34, 7.4f, false), searchX + 22, textY, 7.4f,
-                false, Theme.scaleAlpha(search.isEmpty() ? Theme.TEXT_MUTED : Theme.TEXT, anim));
-        if (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0) {
-            c.rect(searchX + 22 + c.textWidth(search, 7.4f, false) + 1, searchY + 6, 1f, searchH - 12,
-                    Theme.scaleAlpha(Theme.ACCENT, anim));
-        }
-        hits.add(new Hit(searchX, searchY, searchW - 26, searchH, null, () -> searchFocused = true));
-
-        float closeSize = 22;
-        float closeX = px + PANEL_W - 16 - closeSize;
-        float ch = animate("close", inside(mx, my, closeX, searchY, closeSize, closeSize), dt);
-        c.roundRect(closeX, searchY, closeSize, closeSize, 8f,
-                Theme.scaleAlpha(Theme.lerp(Theme.INPUT, 0xFF2A1B22, ch), anim));
-        c.icon(Icons.CLOSE, closeX + 6.5f, searchY + 6.5f, 9f,
-                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.RED, ch), anim));
-        hits.add(new Hit(closeX, searchY, closeSize, closeSize, null, this::close));
-
-        float iconBtn = 22f;
-        float starX = searchX - 6f - iconBtn;
-        headerButton(c, starX, searchY, iconBtn, Icons.STAR, starredOnly, "starred", mx, my, anim, dt,
-                () -> starredOnly = !starredOnly);
-        if (inside(mx, my, starX, searchY, iconBtn, iconBtn)) {
-            tooltip(starredOnly ? "Showing starred" : "Show starred only",
-                    "Star a module from its settings page", "Right-click any card to open settings");
-        }
-        float paletteX = starX - 6f - iconBtn;
-        headerButton(c, paletteX, searchY, iconBtn, Icons.LAYERS, false, "appearance", mx, my, anim, dt,
+        float iconBtn = 26f;
+        float closeX = px + PANEL_W - 18 - iconBtn;
+        headerButton(c, closeX, py + 18, iconBtn, Icons.CLOSE, false, "close", mx, my, anim, dt, this::close);
+        float paletteX = closeX - 8f - iconBtn;
+        headerButton(c, paletteX, py + 18, iconBtn, Icons.PALETTE, appearance, "appearance", mx, my, anim, dt,
                 () -> appearance = true);
-        if (inside(mx, my, paletteX, searchY, iconBtn, iconBtn)) {
+        if (inside(mx, my, paletteX, py + 18, iconBtn, iconBtn)) {
             tooltip("Appearance", "Accent theme, HUD opacity, notifications", "Saved automatically");
         }
+        float starX = paletteX - 8f - iconBtn;
+        headerButton(c, starX, py + 18, iconBtn, Icons.STAR, starredOnly, "starred", mx, my, anim, dt,
+                () -> starredOnly = !starredOnly);
+        if (inside(mx, my, starX, py + 18, iconBtn, iconBtn)) {
+            tooltip(starredOnly ? "Showing starred" : "Show starred only",
+                    "Star a module from its settings page", "Right-click any row to open settings");
+        }
         if (category == Category.HUD) {
-            float dragX = paletteX - 6f - iconBtn;
-            headerButton(c, dragX, searchY, iconBtn, Icons.DRAG, hudEditor, "hudedit", mx, my, anim, dt,
+            float dragX = starX - 8f - iconBtn;
+            headerButton(c, dragX, py + 18, iconBtn, Icons.DRAG, hudEditor, "hudedit", mx, my, anim, dt,
                     () -> setHudEditor(!hudEditor));
-            if (inside(mx, my, dragX, searchY, iconBtn, iconBtn)) {
+            if (inside(mx, my, dragX, py + 18, iconBtn, iconBtn)) {
                 tooltip("HUD Editor", "Drag any element where you want it", "Positions save automatically");
             }
         }
 
         float gridTop = py + GRID_TOP;
-        float gridHeight = panelH - GRID_TOP - FOOTER_H - 3;
-        c.pushClip(cx - 2, gridTop, CONTENT_W + 4, gridHeight);
-        float cardW = (CONTENT_W - CARD_GAP) / 2f;
-        float contentHeight = (float) Math.ceil(modules.size() / 2f) * (CARD_H + CARD_GAP) - CARD_GAP;
+        float gridHeight = panelH - GRID_TOP - FOOTER_H;
+        c.pushClip(cx - 2, gridTop - 2, CONTENT_W + 6, gridHeight + 2);
+        float contentHeight = (float) modules.size() * (ROW_H + ROW_GAP) - ROW_GAP;
         float maxScroll = Math.max(0, contentHeight - gridHeight);
         scroll = Math.min(scroll, maxScroll);
         if (modules.isEmpty()) {
-            c.icon(starredOnly ? Icons.STAR : Icons.SEARCH, cx + CONTENT_W / 2f - 9, gridTop + 30, 18,
+            c.icon(starredOnly ? Icons.STAR : Icons.SEARCH, cx + CONTENT_W / 2f - 11, gridTop + 46, 22,
                     Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
             c.textCentered(starredOnly ? "Nothing starred yet" : "No modules found",
-                    cx + CONTENT_W / 2f, gridTop + 54, 8f, true, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
-            c.textCentered(starredOnly ? "Right-click a card, then tap the star" : "Try a different search",
-                    cx + CONTENT_W / 2f, gridTop + 66, 6.5f, false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+                    cx + CONTENT_W / 2f, gridTop + 78, 9f, true, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+            c.textCentered(starredOnly ? "Right-click a row, then tap the star" : "Try a different search",
+                    cx + CONTENT_W / 2f, gridTop + 94, 6.8f, false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
         }
         for (int i = 0; i < modules.size(); i++) {
-            Module module = modules.get(i);
-            float cardX = cx + (i % 2) * (cardW + CARD_GAP);
-            float cardY = gridTop + (i / 2) * (CARD_H + CARD_GAP) - scroll;
-            if (cardY + CARD_H < gridTop - 2 || cardY > gridTop + gridHeight + 2) {
+            float rowY = gridTop + i * (ROW_H + ROW_GAP) - scroll;
+            if (rowY + ROW_H < gridTop - 2 || rowY > gridTop + gridHeight + 2) {
                 continue;
             }
-            renderCard(c, module, cardX, cardY, cardW, mx, my, anim, dt);
+            renderRow(c, modules.get(i), cx, rowY, CONTENT_W, mx, my, anim, dt, i == modules.size() - 1);
         }
         c.popClip();
 
         if (maxScroll > 0.5f) {
-            float trackX = cx + CONTENT_W + 2f;
-            float trackH = gridHeight;
-            float thumbH = Math.max(18f, trackH * (trackH / (trackH + maxScroll)));
-            float thumbY = gridTop + (trackH - thumbH) * (scroll / maxScroll);
-            c.roundRect(trackX, gridTop, 2f, trackH, 1f, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
-            c.roundRect(trackX, thumbY, 2f, thumbH, 1f, Theme.scaleAlpha(Theme.STROKE, anim));
+            float trackX = cx + CONTENT_W + 4f;
+            float thumbH = Math.max(22f, gridHeight * (gridHeight / (gridHeight + maxScroll)));
+            float thumbY = gridTop + (gridHeight - thumbH) * (scroll / maxScroll);
+            c.roundRect(trackX, gridTop, 3f, gridHeight, 1.5f, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
+            c.roundRect(trackX, thumbY, 3f, thumbH, 1.5f, Theme.scaleAlpha(Theme.STROKE, anim));
         }
 
-        float footerY = py + panelH - 26;
-        Draw.divider(c, cx, footerY - 7, CONTENT_W, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
-        c.icon(Icons.KEYBOARD, cx, footerY, 7.5f, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
-        c.text("RightShift", cx + 11, footerY + 0.3f, 6.4f, false, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
-        c.text("to toggle menu", cx + 11 + c.textWidth("RightShift", 6.4f, false) + 4, footerY + 0.3f, 6.4f,
-                false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
-        float keysW = 52f;
-        float keysX = cx + CONTENT_W - keysW;
-        float keysY = footerY - 3f;
-        boolean keysHover = inside(mx, my, keysX, keysY, keysW, 20);
-        float keysGlow = animate("footerkeys", keysHover, dt);
-        c.roundRect(keysX, keysY, keysW, 20, 7f,
-                Theme.scaleAlpha(Theme.lerp(Theme.STROKE_SOFT, Theme.STROKE, keysGlow), anim));
-        c.roundRect(keysX, keysY, keysW, 20, 7f,
-                Theme.scaleAlpha(Theme.lerp(Theme.INPUT, Theme.CARD_HOVER, keysGlow), anim));
-        c.icon(Icons.KEYBOARD, keysX + 7, keysY + 6, 8f,
-                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_MUTED, Theme.ACCENT, keysGlow), anim));
-        c.text("Keys", keysX + 19, keysY + (20 - c.textHeight(6.4f)) / 2f, 6.4f, true,
-                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, keysGlow), anim));
-        hits.add(new Hit(keysX, keysY, keysW, 20, null, this::openKeybinds));
-        if (keysHover) {
-            tooltip("Keybinds", "Rebind any module from one list", "Click the module, then press a key");
-        }
-        float fieldsW = 48f;
-        float fieldsX = keysX - 4 - fieldsW;
-        boolean fieldsHover = inside(mx, my, fieldsX, keysY, fieldsW, 20);
-        float fieldsGlow = animate("footerways", fieldsHover, dt);
-        c.roundRect(fieldsX, keysY, fieldsW, 20, 7f,
-                Theme.scaleAlpha(Theme.lerp(Theme.STROKE_SOFT, Theme.STROKE, fieldsGlow), anim));
-        c.roundRect(fieldsX, keysY, fieldsW, 20, 7f,
-                Theme.scaleAlpha(Theme.lerp(Theme.INPUT, Theme.CARD_HOVER, fieldsGlow), anim));
-        c.icon(Icons.MAP_PIN, fieldsX + 7, keysY + 6, 8f,
-                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_MUTED, Theme.ACCENT, fieldsGlow), anim));
-        c.text("Places", fieldsX + 19, keysY + (20 - c.textHeight(6.4f)) / 2f, 6.4f, true,
-                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, fieldsGlow), anim));
-        hits.add(new Hit(fieldsX, keysY, fieldsW, 20, null, this::openWaypoints));
-        if (fieldsHover) {
-            tooltip("Waypoints", "Saved places, shared in chat", "Add one, click a row to copy");
-        }
-        c.textRight("Right-click for settings", fieldsX - 8, footerY + 0.3f, 6.4f, false,
+        float footerLine = py + panelH - FOOTER_H;
+        Draw.divider(c, cx, footerLine, CONTENT_W, Theme.scaleAlpha(0x14FFFFFF, anim));
+        float footerY = footerLine + 12;
+        c.icon(Icons.KEYBOARD, cx, footerY + 2.5f, 8f, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        c.text("RightShift opens this menu", cx + 12, footerY + 1.5f, 6.5f, false,
                 Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+
+        float keysW = 52f;
+        float placesW = 62f;
+        float setupsW = 64f;
+        float keysX = cx + CONTENT_W - keysW;
+        float placesX = keysX - 6f - placesW;
+        float setupsX = placesX - 6f - setupsW;
+        footerPill(c, keysX, footerY - 3f, keysW, Icons.KEYBOARD, "Keys", "footkeys", mx, my, anim, dt,
+                this::openKeybinds, "Keybinds", "Rebind any module from one list");
+        footerPill(c, placesX, footerY - 3f, placesW, Icons.MAP_PIN, "Places", "footplaces", mx, my, anim, dt,
+                this::openWaypoints, "Waypoints", "Saved places, shared in chat");
+        footerPill(c, setupsX, footerY - 3f, setupsW, Icons.LAYERS, "Setups", "footsetups", mx, my, anim, dt,
+                this::openProfiles, "Profiles", "Save and switch whole setups");
     }
 
     /** One list for every keybind: click a row, press a key, saved instantly. */
     private void renderKeybinds(Canvas c, float cx, float cy, double mx, double my, float anim, float dt) {
-        float backX = cx;
-        float backY = cy + 13;
-        float bh = animate("kbback", inside(mx, my, backX, backY, 22, 22), dt);
-        c.roundRect(backX, backY, 22, 22, 8f,
-                Theme.scaleAlpha(Theme.lerp(Theme.INPUT, Theme.CARD_HOVER, bh), anim));
-        c.icon(Icons.CHEVRON_LEFT, backX + 6f, backY + 5.5f, 11f,
-                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, bh), anim));
-        hits.add(new Hit(backX, backY, 22, 22, null, () -> {
-            keybinds = false;
-            listeningModule = null;
-        }));
-
-        c.icon(Icons.KEYBOARD, backX + 32, cy + 9.5f, 15f, Theme.scaleAlpha(Theme.ACCENT, anim));
-        c.text("Keybinds", backX + 53, cy + 10, 11.5f, true, Theme.scaleAlpha(Theme.TEXT, anim));
-        c.text(c.fit("Click a module, then press its new key", CONTENT_W - 60, 6.4f, false),
-                backX + 53, cy + 25, 6.4f, false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        pageHeader(c, cx, cy, "Keybinds", "Click a module, then press its new key",
+                () -> {
+                    keybinds = false;
+                    listeningModule = null;
+                }, mx, my, anim, dt);
 
         List<Module> modules = new ArrayList<>(ModuleManager.all());
         modules.sort(Comparator.comparing(Module::name, String.CASE_INSENSITIVE_ORDER));
 
-        float listTop = cy + 58f;
-        float listH = panelH - 58f - 32f;
+        float listTop = cy + 66f;
+        float listH = panelH - 66f - 34f;
         float rowH = 29f;
         float rowGap = 4f;
         float contentH = Math.max(0f, modules.size() * (rowH + rowGap) - rowGap);
@@ -843,22 +813,17 @@ public final class ClickGui {
             boolean hovered = inside(mx, my, cx, rowY, CONTENT_W, rowH);
             boolean listening = listeningModule == module;
             float hov = animate("kb:" + module.id(), hovered || listening, dt);
-            c.roundRect(cx, rowY, CONTENT_W, rowH, 9f, Theme.scaleAlpha(
-                    listening ? Theme.ACCENT_OUTLINE : Theme.lerp(Theme.STROKE_SOFT, Theme.STROKE, hov), anim));
-            c.roundRect(cx + 1, rowY + 1, CONTENT_W - 2, rowH - 2, 8.5f,
-                    Theme.scaleAlpha(Theme.lerp(Theme.CARD, Theme.CARD_HOVER, hov), anim));
-            if (listening) {
-                c.roundRect(cx + 1, rowY + 1, CONTENT_W - 2, rowH - 2, 8.5f,
-                        Theme.scaleAlpha(Theme.ACCENT_SOFT, anim));
+            if (listening || hov > 0.01f) {
+                c.roundRect(cx, rowY + 1, CONTENT_W, rowH - 2, 9f, Theme.scaleAlpha(
+                        listening ? Theme.ACCENT_SOFT : 0x0FFFFFFF, anim * (listening ? 1f : hov)));
             }
-            c.roundRect(cx + 9, rowY + (rowH - 19) / 2f, 19, 19, 6f,
-                    Theme.scaleAlpha(Theme.lerp(0xFF1B1F28, Theme.ACCENT_SOFT, hov * 0.8f), anim));
-            c.icon(module.icon(), cx + 12.5f, rowY + (rowH - 12f) / 2f, 12f,
+            c.icon(module.icon(), cx + 8f, rowY + (rowH - 12f) / 2f, 12f,
                     Theme.scaleAlpha(Theme.lerp(Theme.TEXT_MUTED, Theme.ACCENT, hov), anim));
-            c.text(c.fit(module.name(), CONTENT_W - 150, 7.6f, true), cx + 36f, rowY + 4.5f, 7.6f, true,
+            c.text(c.fit(module.name(), CONTENT_W - 150, 7.8f, true), cx + 30f, rowY + 4.5f, 7.8f, true,
                     Theme.scaleAlpha(Theme.TEXT, anim));
-            c.text(module.category().label.toUpperCase(java.util.Locale.ROOT), cx + 36f, rowY + 15.5f, 5.6f,
+            c.text(module.category().label.toUpperCase(java.util.Locale.ROOT), cx + 30f, rowY + 16f, 5.8f,
                     false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+            c.rect(cx + 30f, rowY + rowH - 1, CONTENT_W - 42f, 1f, Theme.scaleAlpha(0x0AFFFFFF, anim));
 
             boolean bound = module.key() != Module.UNBOUND;
             float keyW = 76f;
@@ -881,7 +846,7 @@ public final class ClickGui {
                 float clearY = rowY + (rowH - 16f) / 2f;
                 boolean clearHover = inside(mx, my, clearX, clearY, 16, 16);
                 float clearGlow = animate("kbx:" + module.id(), clearHover, dt);
-                c.icon(Icons.CLOSE, clearX + 4f, clearY + 4f, 8f,
+                c.icon(Icons.CLOSE, clearX + 3f, clearY + 3f, 9f,
                         Theme.scaleAlpha(Theme.lerp(Theme.TEXT_MUTED, Theme.RED, clearGlow), anim));
                 hits.add(new Hit(clearX, clearY, 16, 16, null, () -> {
                     module.setKey(Module.UNBOUND);
@@ -929,16 +894,15 @@ public final class ClickGui {
     }
 
     private void renderWaypoints(Canvas c, float cx, float cy, double mx, double my, float anim, float dt) {
-        c.text("WAYPOINTS", cx, cy + 17, 9.5f, true, Theme.scaleAlpha(Theme.TEXT, anim));
-        c.text("Saved places, copies on click", cx, cy + 31, 6.4f, false,
-                Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        pageHeader(c, cx, cy, "Waypoints", "Saved places, copied in one click",
+                () -> waypointsPage = false, mx, my, anim, dt);
         Waypoints.Pos here = Waypoints.position();
         String coords = here == null
                 ? "--"
                 : Math.round(here.x()) + ", " + Math.round(here.y()) + ", " + Math.round(here.z());
-        c.textRight(coords, cx + CONTENT_W, cy + 18, 7f, true, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+        c.textRight(coords, cx + CONTENT_W, cy + 22, 7.2f, true, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
 
-        float inputY = cy + 45f;
+        float inputY = cy + 56f;
         float addW = 64f;
         float inputW = CONTENT_W - addW - 6f;
         boolean inputHover = inside(mx, my, cx, inputY, inputW, 24);
@@ -971,7 +935,7 @@ public final class ClickGui {
             tooltip("Add waypoint", "Stores your current position", "A name is optional; Enter submits");
         }
 
-        float listTop = cy + 78f;
+        float listTop = cy + 90f;
         float footerY = cy + panelH - 26f;
         float listH = Math.max(24f, footerY - 9f - listTop);
         List<Waypoints.Point> points = Waypoints.sorted();
@@ -1019,8 +983,10 @@ public final class ClickGui {
         float rowH = 25f;
         boolean hovered = inside(mx, my, cx, rowY, rowW, rowH);
         float hov = animate("wprow:" + point.name(), hovered, dt);
-        c.roundRect(cx, rowY, rowW, rowH, 7f,
-                Theme.scaleAlpha(hovered ? Theme.CARD_HOVER : Theme.CARD, anim));
+        if (hovered) {
+            c.roundRect(cx, rowY, rowW, rowH, 8f, Theme.scaleAlpha(0x0FFFFFFF, anim));
+        }
+        c.rect(cx + 24, rowY + rowH, rowW - 30f, 1f, Theme.scaleAlpha(0x0AFFFFFF, anim));
         c.icon(Icons.MAP_PIN, cx + 8, rowY + (rowH - 8.5f) / 2f, 8.5f,
                 Theme.scaleAlpha(Theme.lerp(Theme.TEXT_MUTED, Theme.ACCENT, hov), anim));
         float nameW = Math.min(128f, c.textWidth(point.name(), 7.4f, true));
@@ -1045,9 +1011,7 @@ public final class ClickGui {
         if (editable) {
             float bx = cx + rowW - removeW - 2f;
             boolean removeHover = inside(mx, my, bx, rowY + 4f, 16f, 17f);
-            c.roundRect(bx, rowY + 4f, 16f, 17f, 5f,
-                    Theme.scaleAlpha(removeHover ? 0xFF2A1A1E : Theme.INPUT, anim));
-            c.icon(Icons.CLOSE, bx + 4.5f, rowY + (rowH - 7f) / 2f, 7f,
+            c.icon(Icons.CLOSE, bx + 4f, rowY + (rowH - 9f) / 2f, 9f,
                     Theme.scaleAlpha(removeHover ? Theme.RED : Theme.TEXT_MUTED, anim));
             hits.add(new Hit(bx, rowY + 4f, 16f, 17f, null, () -> Waypoints.remove(point.name())));
         }
@@ -1077,89 +1041,68 @@ public final class ClickGui {
         flash("Copied " + point.name());
     }
 
-    private void renderCard(Canvas c, Module module, float x, float y, float w, double mx, double my,
-                            float anim, float dt) {
-        boolean hovered = inside(mx, my, x, y, w, CARD_H);
-        float hov = animate("card:" + module.id(), hovered, dt);
+    /** One module row in the single-column list. */
+    private void renderRow(Canvas c, Module module, float x, float y, float w, double mx, double my,
+                           float anim, float dt, boolean last) {
+        boolean hovered = inside(mx, my, x, y, w, ROW_H);
+        float hov = animate("row:" + module.id(), hovered, dt);
         boolean on = module.isEnabled();
-
-        int bg = Theme.lerp(Theme.CARD, Theme.CARD_HOVER, hov);
-        if (on) {
-            bg = Theme.lerp(Theme.CARD_ACTIVE_BG, Theme.lerp(Theme.CARD_ACTIVE_BG, Theme.CARD_HOVER, hov), 1f);
+        if (hov > 0.01f) {
+            c.roundRect(x, y + 1, w, ROW_H - 2, 9f, Theme.scaleAlpha(0x0FFFFFFF, anim * hov * 0.85f));
         }
-        c.roundRect(x, y, w, CARD_H, 10f, Theme.scaleAlpha(bg, anim));
-        int border = on ? Theme.ACCENT_OUTLINE : Theme.lerp(Theme.STROKE_SOFT, Theme.STROKE, hov);
-        c.roundRect(x, y, w, CARD_H, 10f, Theme.scaleAlpha(border, anim));
-        c.roundRect(x + 1, y + 1, w - 2, CARD_H - 2, 9.5f, Theme.scaleAlpha(bg, anim));
 
-        if (on) {
-            c.roundRectGradient(x + 9, y + 9, 26, 26, 8f, Theme.scaleAlpha(Theme.GRAD_TOP, anim),
-                    Theme.scaleAlpha(Theme.GRAD_BOTTOM, anim));
-        } else {
-            c.roundRect(x + 9, y + 9, 26, 26, 8f, Theme.scaleAlpha(0xFF1B1F28, anim));
-        }
-        c.icon(module.icon(), x + 9 + (26 - 16f) / 2f, y + 9 + (26 - 16f) / 2f, 16f,
-                Theme.scaleAlpha(on ? 0xFFFFFFFF : Theme.lerp(Theme.TEXT_MUTED, Theme.TEXT_DIM, hov), anim));
-
-        float textX = x + 42;
-        float toggleW = 24;
-        float toggleX = x + w - toggleW - 10;
-        float textW = toggleX - textX - 8;
-        String fittedName = c.fit(module.name(), textW, 8.2f, true);
-        String fittedDesc = c.fit(module.description(), textW, 6.4f, false);
-        boolean clipped = !fittedName.equals(module.name()) || !fittedDesc.equals(module.description());
-        c.text(fittedName, textX, y + 9.5f, 8.2f, true,
+        float textX = x + 12f;
+        float toggleW = 28f;
+        float toggleX = x + w - toggleW - 12f;
+        float gearW = module.hasSettings() ? 20f : 0f;
+        float textW = toggleX - gearW - textX - 14f;
+        c.text(c.fit(module.name(), textW, 8.8f, true), textX, y + 9f, 8.8f, true,
                 Theme.scaleAlpha(on ? Theme.TEXT : Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, hov), anim));
-        c.text(fittedDesc, textX, y + 22.5f, 6.4f, false,
-                Theme.scaleAlpha(on ? 0xFFA99BC9 : Theme.TEXT_MUTED, anim));
+        c.text(c.fit(module.description(), textW, 6.6f, false), textX, y + 24f, 6.6f, false,
+                Theme.scaleAlpha(on ? Theme.TEXT_DIM : Theme.TEXT_MUTED, anim));
 
-        Draw.toggle(c, toggleX, y + (CARD_H - 13) / 2f, toggleW, 13, animate("toggle:" + module.id(), on, dt));
+        Draw.toggle(c, toggleX, y + (ROW_H - 14) / 2f, toggleW, 14, animate("toggle:" + module.id(), on, dt));
 
-        if (module.hasSettings() && hov > 0.02f) {
-            c.icon(Icons.GEAR, toggleX - 12, y + (CARD_H - 9f) / 2f, 9f,
-                    Theme.scaleAlpha(Theme.TEXT_DIM, anim * hov));
-        }
-
-        // gear hit first so it wins over the card-wide toggle hit
+        // gear hit first so it wins over the row-wide toggle hit
         if (module.hasSettings()) {
-            hits.add(new Hit(toggleX - 16, y + 11, 14, 14, null, () -> {
+            float gearX = toggleX - gearW - 2f;
+            float gearY = y + (ROW_H - 20f) / 2f;
+            boolean gearHover = inside(mx, my, gearX, gearY, gearW, 20f);
+            float gh = animate("gear:" + module.id(), gearHover || hovered, dt);
+            if (gh > 0.02f) {
+                c.icon(Icons.GEAR, gearX + 4.5f, y + (ROW_H - 10.5f) / 2f, 10.5f,
+                        Theme.scaleAlpha(Theme.lerp(Theme.TEXT_MUTED, Theme.TEXT, gh), anim * gh));
+            }
+            hits.add(new Hit(gearX, gearY, gearW, 20f, null, () -> {
                 settingsModule = module;
                 scroll = 0;
             }));
+            if (gearHover) {
+                tooltip("Settings", module.name() + " options", "Click to open every option");
+            }
         }
-        hits.add(new Hit(x, y, w, CARD_H, null, module::toggle, 0));
+        hits.add(new Hit(x, y, w, ROW_H, null, module::toggle, 0));
         if (module.hasSettings()) {
-            hits.add(new Hit(x, y, w, CARD_H, null, () -> {
+            hits.add(new Hit(x, y, w, ROW_H, null, () -> {
                 settingsModule = module;
                 scroll = 0;
             }, 2));
         }
-
-        if (hovered && clipped) {
+        if (!last) {
+            c.rect(x + 12, y + ROW_H - 1, w - 24, 1f, Theme.scaleAlpha(0x0AFFFFFF, anim));
+        }
+        if (hovered) {
             tooltip(module.name(), module.description(),
-                    module.hasSettings() ? "Left-click toggles | right-click settings" : "Left-click toggles");
-        } else if (module.hasSettings() && inside(mx, my, toggleX - 16, y + 11, 14, 14)) {
-            tooltip("Settings", module.name() + " options", "Opens the settings page");
+                    module.hasSettings() ? "Click toggles  \u00b7  right-click opens settings" : "Click to toggle");
         }
     }
 
     /** Accent picker plus the few client-wide look-and-feel options. */
     private void renderAppearance(Canvas c, float cx, float cy, double mx, double my, float anim, float dt) {
-        float backX = cx;
-        float backY = cy + 13;
-        float bh = animate("appback", inside(mx, my, backX, backY, 22, 22), dt);
-        c.roundRect(backX, backY, 22, 22, 8f,
-                Theme.scaleAlpha(Theme.lerp(Theme.INPUT, Theme.CARD_HOVER, bh), anim));
-        c.icon(Icons.CHEVRON_LEFT, backX + 6f, backY + 5.5f, 11f,
-                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, bh), anim));
-        hits.add(new Hit(backX, backY, 22, 22, null, () -> appearance = false));
+        pageHeader(c, cx, cy, "Appearance", "Theme, HUD opacity, HUD scale and notifications",
+                () -> appearance = false, mx, my, anim, dt);
 
-        c.icon(Icons.LAYERS, backX + 32, cy + 9.5f, 15f, Theme.scaleAlpha(Theme.ACCENT, anim));
-        c.text("Appearance", backX + 53, cy + 10, 11.5f, true, Theme.scaleAlpha(Theme.TEXT, anim));
-        c.text("Theme, HUD opacity, HUD scale and notifications", backX + 53, cy + 25, 6.4f, false,
-                Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
-
-        float labelY = cy + 50;
+        float labelY = cy + 56;
         c.text("Accent theme", cx, labelY, 7.2f, true, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
         c.textRight(Theme.paletteName(Theme.paletteIndex()), cx + CONTENT_W, labelY + 0.8f, 6.6f, false,
                 Theme.scaleAlpha(Theme.ACCENT, anim));
@@ -1255,30 +1198,19 @@ public final class ClickGui {
 
     /** Saved setups: load a row, delete it, or store the current setup. */
     private void renderProfiles(Canvas c, float cx, float cy, double mx, double my, float anim, float dt) {
-        float backX = cx;
-        float backY = cy + 13;
-        float bh = animate("profback", inside(mx, my, backX, backY, 22, 22), dt);
-        c.roundRect(backX, backY, 22, 22, 8f,
-                Theme.scaleAlpha(Theme.lerp(Theme.INPUT, Theme.CARD_HOVER, bh), anim));
-        c.icon(Icons.CHEVRON_LEFT, backX + 6f, backY + 5.5f, 11f,
-                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, bh), anim));
-        hits.add(new Hit(backX, backY, 22, 22, null, () -> {
-            profiles = false;
-            profileFocused = false;
-        }));
-
-        c.icon(Icons.SLIDERS, backX + 32, cy + 9.5f, 15f, Theme.scaleAlpha(Theme.ACCENT, anim));
-        c.text("Profiles", backX + 53, cy + 10, 11.5f, true, Theme.scaleAlpha(Theme.TEXT, anim));
-        c.text(c.fit("Whole setups: modules, settings, keys, HUD and theme", CONTENT_W - 60, 6.4f, false),
-                backX + 53, cy + 25, 6.4f, false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        pageHeader(c, cx, cy, "Profiles", "Whole setups: modules, settings, keys, HUD and theme",
+                () -> {
+                    profiles = false;
+                    profileFocused = false;
+                }, mx, my, anim, dt);
 
         List<String> names = Profiles.names();
-        c.text("Saved profiles", cx, cy + 50, 7.2f, true, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
+        c.text("Saved profiles", cx, cy + 56, 7.2f, true, Theme.scaleAlpha(Theme.TEXT_DIM, anim));
         c.textRight(names.size() + (names.size() == 1 ? " profile" : " profiles"),
-                cx + CONTENT_W, cy + 50.8f, 6.6f, false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+                cx + CONTENT_W, cy + 56.8f, 6.6f, false, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
 
-        float listTop = cy + 62f;
-        float listH = panelH - 62f - 80f;
+        float listTop = cy + 70f;
+        float listH = panelH - 70f - 80f;
         float rowH = 30f;
         float rowGap = 5f;
         float contentH = Math.max(0f, names.size() * (rowH + rowGap) - rowGap);
@@ -1301,13 +1233,11 @@ public final class ClickGui {
             }
             boolean hovered = inside(mx, my, cx, rowY, CONTENT_W, rowH);
             float hov = animate("profile:" + name, hovered, dt);
-            int card = Theme.lerp(Theme.CARD, Theme.CARD_HOVER, hov);
-            c.roundRect(cx, rowY, CONTENT_W, rowH, 9f,
-                    Theme.scaleAlpha(Theme.lerp(Theme.STROKE_SOFT, Theme.STROKE, hov), anim));
-            c.roundRect(cx + 1, rowY + 1, CONTENT_W - 2, rowH - 2, 8.5f, Theme.scaleAlpha(card, anim));
-            c.roundRect(cx + 9, rowY + (rowH - 20) / 2f, 20, 20, 6f,
-                    Theme.scaleAlpha(Theme.lerp(0xFF1B1F28, Theme.ACCENT_SOFT, hov), anim));
-            c.icon(Icons.LAYERS, cx + 13, rowY + (rowH - 12) / 2f, 12f,
+            if (hov > 0.01f) {
+                c.roundRect(cx, rowY, CONTENT_W, rowH, 9f, Theme.scaleAlpha(0x0FFFFFFF, anim * hov));
+            }
+            c.rect(cx + 30f, rowY + rowH, CONTENT_W - 42f, 1f, Theme.scaleAlpha(0x0AFFFFFF, anim));
+            c.icon(Icons.LAYERS, cx + 8, rowY + (rowH - 12) / 2f, 12f,
                     Theme.scaleAlpha(Theme.lerp(Theme.TEXT_MUTED, Theme.ACCENT, hov), anim));
 
             float delSize = 18f;
@@ -1323,7 +1253,7 @@ public final class ClickGui {
             float loadX = delX - 8f - c.textWidth(load, 6.6f, true);
             c.text(load, loadX, rowY + (rowH - c.textHeight(6.6f)) / 2f, 6.6f, true,
                     Theme.scaleAlpha(Theme.lerp(Theme.TEXT_MUTED, Theme.ACCENT, hov), anim));
-            c.text(c.fit(name, loadX - (cx + 38) - 8f, 7.8f, true), cx + 38,
+            c.text(c.fit(name, loadX - (cx + 30) - 8f, 7.8f, true), cx + 30,
                     rowY + (rowH - c.textHeight(7.8f)) / 2f, 7.8f, true,
                     Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, hov), anim));
 
@@ -1460,25 +1390,13 @@ public final class ClickGui {
 
     private void renderSettings(Canvas c, float cx, float cy, double mx, double my, float anim, float dt) {
         Module module = settingsModule;
-        float backX = cx;
-        float backY = cy + 13;
-        float bh = animate("back", inside(mx, my, backX, backY, 22, 22), dt);
-        c.roundRect(backX, backY, 22, 22, 8f,
-                Theme.scaleAlpha(Theme.lerp(Theme.INPUT, Theme.CARD_HOVER, bh), anim));
-        c.icon(Icons.CHEVRON_LEFT, backX + 6f, backY + 5.5f, 11f,
-                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, bh), anim));
-        hits.add(new Hit(backX, backY, 22, 22, null, () -> settingsModule = null));
+        pageHeader(c, cx, cy, module.name(), module.description(), () -> settingsModule = null,
+                mx, my, anim, dt);
 
-        c.icon(module.icon(), backX + 32, cy + 9.5f, 15f, Theme.scaleAlpha(Theme.ACCENT, anim));
-        c.text(c.fit(module.name(), CONTENT_W - 130, 11.5f, true), backX + 53, cy + 10, 11.5f, true,
-                Theme.scaleAlpha(Theme.TEXT, anim));
-        c.text(c.fit(module.description(), CONTENT_W - 130, 6.4f, false), backX + 53, cy + 25, 6.4f, false,
-                Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
-
-        float pillW = 48;
+        float pillW = 50;
         float pillX = cx + CONTENT_W - pillW;
-        float pillY = cy + 13;
-        float favSize = 19f;
+        float pillY = cy + 15;
+        float favSize = 22f;
         float favX = pillX - 6f - favSize;
         boolean fav = module.isFavorite();
         float favHov = animate("fav:" + module.id(), inside(mx, my, favX, pillY, favSize, favSize), dt);
@@ -1492,31 +1410,26 @@ public final class ClickGui {
         if (favHov > 0.4f) {
             tooltip(fav ? "Starred" : "Star this module", "Pins it to the top and to the Starred view", null);
         }
-        Draw.pill(c, pillX, pillY, pillW, 19, module.isEnabled() ? "On" : "Off", 7f, true, module.isEnabled());
-        hits.add(new Hit(pillX, pillY, pillW, 19, null, module::toggle));
+        Draw.pill(c, pillX, pillY, pillW, 22, module.isEnabled() ? "On" : "Off", 7f, true, module.isEnabled());
+        hits.add(new Hit(pillX, pillY, pillW, 22, null, module::toggle));
 
-        Draw.divider(c, cx, cy + 44, CONTENT_W, Theme.scaleAlpha(Theme.STROKE_SOFT, anim));
+        Draw.divider(c, cx, cy + 52, CONTENT_W, Theme.scaleAlpha(0x14FFFFFF, anim));
 
         List<Setting> settings = module.settings();
         if (settings.isEmpty()) {
-            c.icon(Icons.SLIDERS, cx + CONTENT_W / 2f - 9, cy + 62, 18, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
-            c.textCentered("No settings for this module", cx + CONTENT_W / 2f, cy + 88, 7.6f, true,
+            c.icon(Icons.SLIDERS, cx + CONTENT_W / 2f - 11, cy + 76, 22, Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+            c.textCentered("No settings for this module", cx + CONTENT_W / 2f, cy + 106, 8.2f, true,
                     Theme.scaleAlpha(Theme.TEXT_DIM, anim));
-            c.textCentered("Toggle it from the module list", cx + CONTENT_W / 2f, cy + 100, 6.4f, false,
+            c.textCentered("Toggle it from the module list", cx + CONTENT_W / 2f, cy + 120, 6.6f, false,
                     Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
             renderSettingsFooter(c, cx, cy, mx, my, anim, dt);
             return;
         }
 
-        // faint module glyph sits in the empty space below short setting lists
-        if (settings.size() <= 2) {
-            c.icon(module.icon(), cx + CONTENT_W / 2f - 22, cy + panelH - FOOTER_H - 52, 44f, 0x0BFFFFFF);
-        }
-
-        float rowY = cy + 52;
-        c.pushClip(cx, cy + 46, CONTENT_W, panelH - 46 - FOOTER_H);
+        float rowY = cy + 60;
+        c.pushClip(cx, cy + 54, CONTENT_W, panelH - 54 - FOOTER_H);
         renderKeybindRow(c, module, cx, rowY, 27f, mx, my, anim, dt);
-        Draw.divider(c, cx, rowY + 26, CONTENT_W, Theme.scaleAlpha(0xFF14181F, anim));
+        Draw.divider(c, cx, rowY + 26, CONTENT_W, Theme.scaleAlpha(0x12FFFFFF, anim));
         rowY += 27f;
         for (Setting setting : settings) {
             float rowH = setting instanceof NumberSetting ? 34f : 27f;
@@ -1555,7 +1468,7 @@ public final class ClickGui {
                 }
             }
             if (rowY < cy + panelH - FOOTER_H) {
-                Draw.divider(c, cx, rowY - 1, CONTENT_W, Theme.scaleAlpha(0xFF14181F, anim));
+                Draw.divider(c, cx, rowY - 1, CONTENT_W, Theme.scaleAlpha(0x12FFFFFF, anim));
             }
             rowY += rowH;
         }
@@ -1631,17 +1544,49 @@ public final class ClickGui {
         return value;
     }
 
-    /** Compact square icon button used in the content header. */
+    /** Quiet ghost button used in the content header and the footer. */
     private void headerButton(Canvas c, float x, float y, float size, char icon, boolean active, String key,
                               double mx, double my, float anim, float dt, Runnable action) {
         float hov = animate(key, inside(mx, my, x, y, size, size), dt);
-        c.roundRect(x, y, size, size, 8f, Theme.scaleAlpha(active ? Theme.ACCENT_OUTLINE
-                : Theme.lerp(Theme.INPUT, Theme.STROKE, hov), anim));
-        c.roundRect(x + 1, y + 1, size - 2, size - 2, 7.5f, Theme.scaleAlpha(active ? Theme.ACCENT_SOFT
-                : Theme.lerp(Theme.INPUT, Theme.INPUT_HOVER, hov), anim));
-        c.icon(icon, x + (size - 12.5f) / 2f, y + (size - 12.5f) / 2f, 12.5f,
-                Theme.scaleAlpha(active ? Theme.ACCENT : Theme.lerp(Theme.TEXT_MUTED, Theme.TEXT, hov), anim));
+        c.roundRect(x, y, size, size, 8f, Theme.scaleAlpha(active ? Theme.ACCENT_SOFT
+                : Theme.lerp(0x00000000, 0x16FFFFFF, hov), anim));
+        c.icon(icon, x + (size - 13f) / 2f, y + (size - 13f) / 2f, 13f,
+                Theme.scaleAlpha(active ? Theme.ACCENT : Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, hov), anim));
         hits.add(new Hit(x, y, size, size, null, action));
+    }
+
+    /** Page title with a back chevron, shared by every sub-page. */
+    private void pageHeader(Canvas c, float cx, float cy, String title, String subtitle, Runnable back,
+                            double mx, double my, float anim, float dt) {
+        float size = 26f;
+        float hov = animate("pageback", inside(mx, my, cx, cy + 16, size, size), dt);
+        c.roundRect(cx, cy + 16, size, size, 8f,
+                Theme.scaleAlpha(Theme.lerp(0x0AFFFFFF, 0x18FFFFFF, hov), anim));
+        c.icon(Icons.CHEVRON_LEFT, cx + 7f, cy + 21.5f, 11.5f,
+                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, hov), anim));
+        hits.add(new Hit(cx, cy + 16, size, size, null, back));
+        float textX = cx + size + 12f;
+        c.text(c.fit(title, CONTENT_W - 60f, 14f, true), textX, cy + 17, 14f, true,
+                Theme.scaleAlpha(Theme.TEXT, anim));
+        c.text(c.fit(subtitle, CONTENT_W - 60f, 6.6f, false), textX, cy + 34, 6.6f, false,
+                Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+    }
+
+    private void footerPill(Canvas c, float x, float y, float w, char icon, String label, String key,
+                            double mx, double my, float anim, float dt, Runnable action,
+                            String tipTitle, String tipBody) {
+        float h = 22f;
+        boolean hovered = inside(mx, my, x, y, w, h);
+        float glow = animate(key, hovered, dt);
+        c.roundRect(x, y, w, h, 7f, Theme.scaleAlpha(Theme.lerp(0x0AFFFFFF, 0x18FFFFFF, glow), anim));
+        c.icon(icon, x + 8, y + 7, 8f,
+                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_MUTED, Theme.ACCENT, glow), anim));
+        c.text(label, x + 19, y + (h - c.textHeight(6.6f)) / 2f, 6.6f, true,
+                Theme.scaleAlpha(Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, glow), anim));
+        hits.add(new Hit(x, y, w, h, null, action));
+        if (hovered) {
+            tooltip(tipTitle, tipBody, "Click to open");
+        }
     }
 
     private static boolean inside(double mx, double my, float x, float y, float w, float h) {

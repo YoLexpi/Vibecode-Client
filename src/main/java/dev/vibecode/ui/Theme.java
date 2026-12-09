@@ -9,7 +9,7 @@ public final class Theme {
 
     /** Accent themes offered on the Appearance page. */
     private static final Palette[] PALETTES = {
-            new Palette("Violet", 0xFF8B5CF6, 0xFF22D3EE),
+            new Palette("Lunar", 0xFF3F8CFF, 0xFF5FD1FF),
             new Palette("Ocean", 0xFF3B82F6, 0xFF38BDF8),
             new Palette("Mint", 0xFF34D399, 0xFF2DD4BF),
             new Palette("Sunset", 0xFFF97316, 0xFFF43F5E),
@@ -27,18 +27,18 @@ public final class Theme {
         return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
-    public static final int BACKDROP = a(0x05060A, 150);
-    public static final int PANEL = a(0x0D0F14, 250);
-    public static final int PANEL_RAIL = a(0x090B0F, 250);
-    public static final int CARD = 0xFF14171F;
-    public static final int CARD_HOVER = 0xFF1A1E28;
-    public static final int INPUT = 0xFF101319;
-    public static final int INPUT_HOVER = 0xFF151922;
-    public static final int STROKE = 0xFF22262F;
-    public static final int STROKE_SOFT = 0xFF191D25;
-    public static final int TEXT = 0xFFF3F5FA;
-    public static final int TEXT_DIM = 0xFF98A2B6;
-    public static final int TEXT_MUTED = 0xFF5F6777;
+    public static final int BACKDROP = a(0x05070C, 150);
+    public static final int PANEL = a(0x0C0F15, 246);
+    public static final int PANEL_RAIL = a(0x090B10, 250);
+    public static final int CARD = 0xFF12161D;
+    public static final int CARD_HOVER = 0xFF171C24;
+    public static final int INPUT = 0xFF0E1218;
+    public static final int INPUT_HOVER = 0xFF141A22;
+    public static final int STROKE = 0xFF232A35;
+    public static final int STROKE_SOFT = 0xFF171C24;
+    public static final int TEXT = 0xFFF5F7FA;
+    public static final int TEXT_DIM = 0xFF9AA4B4;
+    public static final int TEXT_MUTED = 0xFF626C7C;
     public static final int GREEN = 0xFF3DDC97;
     public static final int RED = 0xFFFF5F6E;
     public static final int YELLOW = 0xFFFFC861;

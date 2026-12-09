@@ -14,9 +14,9 @@ fight — plus the quality-of-life modules you actually use.
 
 ## Screenshots
 
-| Click GUI | Module settings |
+| Mod menu | Module settings |
 | --- | --- |
-| ![Click GUI](docs/preview/clickgui-visual.png) | ![Settings](docs/preview/clickgui-settings.png) |
+| ![Mod menu](docs/preview/clickgui-visual.png) | ![Settings](docs/preview/clickgui-settings.png) |
 
 | HUD category | In-game overlay |
 | --- | --- |
@@ -43,7 +43,10 @@ fight — plus the quality-of-life modules you actually use.
 - **Proper rounded corners.** Antialiased corner sprites generated at 4× resolution — no blocky
   corners, no shader hacks.
 - **No text overflow.** Every label is measured against its own box and truncated with an ellipsis,
-  so module names and descriptions always stay inside their cards.
+  so module names and descriptions always stay inside their rows.
+- **A menu that feels like a launcher, not a cheat sheet.** Categories sit in a sidebar with a search
+  field, every mod is one calm row with a switch, and settings open on their own page. No neon cards,
+  no wall of gradients.
 - **A HUD you can move.** Open the HUD category, press the drag icon and drag any element. Edges snap,
   positions are saved as screen fractions, and a single click resets the layout. Elements carry their
   own options too: keystrokes can show a shift row plus mouse CPS (buttons light up while held),
