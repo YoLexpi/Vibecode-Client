@@ -26,9 +26,9 @@ fight — plus the quality-of-life modules you actually use.
 | --- | --- |
 | ![HUD editor](docs/preview/hud-editor.png) | ![Starred](docs/preview/clickgui-starred.png) |
 
-| Appearance — six accent themes, HUD opacity and scale | HUD at 130% |
-| --- | --- |
-| ![Appearance](docs/preview/clickgui-appearance.png) | ![Scaled HUD](docs/preview/hud-large.png) |
+| Appearance — six accent themes, HUD opacity and scale | HUD at 130% | Search — results from every category |
+| --- | --- | --- |
+| ![Appearance](docs/preview/clickgui-appearance.png) | ![Scaled HUD](docs/preview/hud-large.png) | ![Search](docs/preview/clickgui-search.png) |
 
 | Profiles — save and switch whole setups | Keybinds — every key in one list | Waypoints — saved places |
 | --- | --- | --- |
@@ -45,13 +45,15 @@ fight — plus the quality-of-life modules you actually use.
 - **No text overflow.** Every label is measured against its own box and truncated with an ellipsis,
   so module names and descriptions always stay inside their rows.
 - **A menu that feels like a launcher, not a cheat sheet.** Categories sit in a sidebar with a search
-  field, every mod is one calm row with a switch, and settings open on their own page. No neon cards,
-  no wall of gradients.
+  field, every mod is one calm row with a switch, and settings open on their own page. Search matches
+  names, descriptions and category names, and every result carries a small category tag. No neon
+  cards, no wall of gradients.
 - **A HUD you can move.** Open the HUD category, press the drag icon and drag any element. Edges snap,
   positions are saved as screen fractions, and a single click resets the layout. Elements carry their
   own options too: keystrokes can show a shift row plus mouse CPS (buttons light up while held),
   armour prints durability percentages and frames anything about to break, and potion status can list
-  only buffs or only debuffs. Holding the zoom key shows its strength under the crosshair.
+  only buffs or only debuffs. Holding the zoom key shows its strength under the crosshair. A faint dot
+  grid and centre lines in the editor make alignment easy.
 - **Know where you are going.** A compass strip at the top of the screen scrolls with your heading:
   cardinal ticks every 15°, a fixed centre marker and your exact degree number in a chip. The Facing
   pill shows the same heading in short form for a tighter layout.
@@ -62,6 +64,9 @@ fight — plus the quality-of-life modules you actually use.
 - **The information a client should have.** Server Info prints the address and how many players are
   online, Potion Status flashes a red halo around the whole card when any effect has five seconds
   left, and the Module List is a compact right-aligned array of everything you have turned on.
+- **More numbers, less guessing.** The FPS pill carries a 2.4-second sparkline, Memory shows how much
+  of the Java heap is in use, Biome names the place you stand in readable words (not `cherry_grove`),
+  and Reach prints the exact distance to the entity under your crosshair.
 - **Never lose a spot again.** Waypoints stores named places with their dimension. The HUD chip shows
   the nearest one with its distance and compass bearing, the **Places** manager copies a chat-ready
   line with one click, and your last death is marked automatically with the distance back to it.
@@ -102,13 +107,16 @@ fight — plus the quality-of-life modules you actually use.
 | Visual | HUD | Movement | Misc |
 | --- | --- | --- | --- |
 | Fullbright | Watermark | Toggle Sprint | Copy Coords |
-| Zoom (hold `C`) | FPS Display | Toggle Sneak | Smooth Camera |
+| Zoom (hold `C`) | FPS Display + graph | Toggle Sneak | Smooth Camera |
 | No View Bobbing | Coordinates | Auto Jump | Auto Respawn |
 | No Hurt Cam | Nether Coords | | Auto Tool |
 | FPS Boost | Facing | | Clean HUD |
 | Custom FOV | Compass Bar | | |
 | | Target HUD | | |
 | | Server Info | | |
+| | Biome | | |
+| | Reach | | |
+| | Memory | | |
 | | Module List | | |
 | | CPS Display | | |
 | | Ping | | |

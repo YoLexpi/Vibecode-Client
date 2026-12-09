@@ -287,6 +287,13 @@ public final class ClickGui {
         }
     }
 
+    /** Fills the search field, handy for previews and quick-open shortcuts. */
+    public void setSearch(String text) {
+        search = text == null ? "" : text;
+        searchFocused = false;
+        scroll = 0;
+    }
+
     public void openSettings(String moduleId) {
         Module module = ModuleManager.get(moduleId);
         if (module != null) {
@@ -607,13 +614,23 @@ public final class ClickGui {
                 Theme.scaleAlpha(Theme.lerp(Theme.INPUT, Theme.INPUT_HOVER, searchGlow), anim));
         c.icon(Icons.SEARCH, searchX + 10, searchY + (searchH - 9.5f) / 2f, 9.5f,
                 Theme.scaleAlpha(searchFocused || !search.isEmpty() ? Theme.ACCENT : Theme.TEXT_MUTED, anim));
-        String hint = search.isEmpty() ? "Search modules" : c.fit(search, searchW - 40f, 7.2f, false);
+        String hint = search.isEmpty() ? "Search modules" : c.fit(search, searchW - 56f, 7.2f, false);
         c.text(hint, searchX + 26, searchY + (searchH - c.textHeight(7.2f)) / 2f, 7.2f, false,
                 Theme.scaleAlpha(search.isEmpty() && !searchFocused ? Theme.TEXT_MUTED : Theme.TEXT, anim));
         if (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0) {
-            float caret = Math.min(searchX + searchW - 12f,
+            float caret = Math.min(searchX + searchW - 24f,
                     searchX + 26 + c.textWidth(search, 7.2f, false) + 1f);
             c.rect(caret, searchY + 8, 1f, searchH - 16, Theme.scaleAlpha(Theme.ACCENT, anim));
+        }
+        if (!search.isEmpty()) {
+            float clearX = searchX + searchW - 20f;
+            boolean clearHover = inside(mx, my, clearX - 2f, searchY + 2f, 20f, searchH - 4f);
+            c.icon(Icons.CLOSE, clearX + 4.5f, searchY + (searchH - 9f) / 2f, 9f,
+                    Theme.scaleAlpha(clearHover ? Theme.TEXT : Theme.TEXT_MUTED, anim));
+            hits.add(new Hit(clearX - 2f, searchY + 2f, 20f, searchH - 4f, null, () -> {
+                search = "";
+                searchFocused = true;
+            }));
         }
         hits.add(new Hit(searchX, searchY, searchW, searchH, null, () -> searchFocused = true));
         if (searchHover || searchFocused) {
@@ -1055,11 +1072,20 @@ public final class ClickGui {
         float toggleW = 28f;
         float toggleX = x + w - toggleW - 12f;
         float gearW = module.hasSettings() ? 20f : 0f;
-        float textW = toggleX - gearW - textX - 14f;
+        boolean searching = !search.isEmpty() || searchFocused;
+        String tag = searching ? module.category().label.toUpperCase(java.util.Locale.ROOT) : null;
+        float tagW = tag == null ? 0f : c.textWidth(tag, 5.6f, true) + 10f;
+        float textW = toggleX - gearW - textX - 14f - (tag == null ? 0f : tagW + 6f);
         c.text(c.fit(module.name(), textW, 8.8f, true), textX, y + 9f, 8.8f, true,
                 Theme.scaleAlpha(on ? Theme.TEXT : Theme.lerp(Theme.TEXT_DIM, Theme.TEXT, hov), anim));
         c.text(c.fit(module.description(), textW, 6.6f, false), textX, y + 24f, 6.6f, false,
                 Theme.scaleAlpha(on ? Theme.TEXT_DIM : Theme.TEXT_MUTED, anim));
+        if (tag != null) {
+            float tagX = toggleX - gearW - 10f - tagW;
+            c.roundRect(tagX, y + 10f, tagW, 12f, 6f, Theme.scaleAlpha(0x12FFFFFF, anim));
+            c.text(tag, tagX + 5f, y + 10f + (12f - c.textHeight(5.6f)) / 2f, 5.6f, true,
+                    Theme.scaleAlpha(Theme.TEXT_MUTED, anim));
+        }
 
         Draw.toggle(c, toggleX, y + (ROW_H - 14) / 2f, toggleW, 14, animate("toggle:" + module.id(), on, dt));
 

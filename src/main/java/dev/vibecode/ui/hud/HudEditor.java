@@ -162,6 +162,7 @@ public final class HudEditor {
         Canvas c = scale == 1f ? raw : new ScaledCanvas(raw, scale);
         mouseX /= scale;
         mouseY /= scale;
+        grid(c, screenW / scale, screenH / scale);
         String hovered = elementAt(mouseX, mouseY);
         for (Map.Entry<String, float[]> entry : Hud.bounds().entrySet()) {
             String id = entry.getKey();
@@ -182,6 +183,18 @@ public final class HudEditor {
         }
         // the toolbar is menu chrome, so it keeps the real pixel size
         toolbar(raw, screenW);
+    }
+
+    /** Faint alignment dots plus a centre cross, so dragged frames line up. */
+    private static void grid(Canvas c, float w, float h) {
+        int step = 40;
+        for (float x = step; x < w; x += step) {
+            for (float y = step; y < h; y += step) {
+                c.rect(x, y, 1f, 1f, 0x12FFFFFF);
+            }
+        }
+        c.rect(w / 2f, 0f, 1f, h, 0x1AFFFFFF);
+        c.rect(0f, h / 2f, w, 1f, 0x1AFFFFFF);
     }
 
     private static void label(Canvas c, String id, float x, float y) {

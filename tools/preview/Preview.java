@@ -59,6 +59,7 @@ public final class Preview {
         renderClickGui(out, "clickgui-settings.png", 1920, 1080, Category.VISUAL, "zoom", 700, 220);
         renderClickGui(out, "clickgui-movement.png", 1920, 1080, Category.MOVEMENT, null, -1, -1);
         renderClickGui(out, "clickgui-starred.png", 1920, 1080, Category.VISUAL, null, 700, 250, true);
+        renderSearch(out, "clickgui-search.png");
         renderHud(out, "hud.png", 1f);
         renderHud(out, "hud-large.png", 1.3f);
         renderHudEditor(out, "hud-editor.png", 1.25f);
@@ -143,7 +144,10 @@ public final class Preview {
         ModuleManager.register(session);
         ModuleManager.register(hud("nethercoords", "Nether Coords", "Portal-ready coordinates", Icons.COMPASS));
         ModuleManager.register(hud("watermark", "Watermark", "Vibecode badge", Icons.SPARKLE));
-        ModuleManager.register(hud("fps", "FPS Display", "Frames per second", Icons.BOLT));
+        Module fpsDisplay = hud("fps", "FPS Display", "Frames per second", Icons.BOLT);
+        fpsDisplay.addSetting(new BoolSetting("graph", "Frame graph", true));
+        ModuleManager.register(fpsDisplay);
+        ModuleManager.register(hud("memory", "Memory", "Java heap in use", Icons.MONITOR));
         ModuleManager.register(hud("coordinates", "Coordinates", "Your position", Icons.MAP_PIN));
         Module facing = hud("facing", "Facing", "Compass direction", Icons.COMPASS);
         facing.addSetting(new BoolSetting("degrees", "Degree readout", true));
@@ -155,6 +159,8 @@ public final class Preview {
         Module server = hud("serverinfo", "Server Info", "Address and players", Icons.CUBE);
         server.addSetting(new BoolSetting("players", "Player count", true));
         ModuleManager.register(server);
+        ModuleManager.register(hud("biome", "Biome", "Biome under your feet", Icons.CUBE));
+        ModuleManager.register(hud("reach", "Reach", "Distance to your target", Icons.TARGET));
         Module moduleList = hud("modulelist", "Module List", "Enabled modules on screen", Icons.LAYERS);
         moduleList.addSetting(new ModeSetting("sort", "Sort", new String[]{"Width", "Name"}, 0));
         moduleList.addSetting(new BoolSetting("hud", "Include HUD elements", false));
@@ -231,6 +237,34 @@ public final class Preview {
         System.out.println("wrote " + name);
     }
 
+    /** Search page with results from more than one category. */
+    static void renderSearch(File out, String name) throws Exception {
+        int w = 1920;
+        int h = 1080;
+        BufferedImage scratch = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D sg = scratch.createGraphics();
+        sg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        AwtCanvas warmup = new AwtCanvas(sg, 2f);
+        ClickGui gui = new ClickGui();
+        gui.open();
+        gui.setSearch("coords");
+        for (int i = 0; i < 24; i++) {
+            gui.render(warmup, w / 2, h / 2, -1, -1, 0.05f);
+        }
+        sg.dispose();
+
+        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        paintGameBackdrop(g, w, h);
+        gui.render(new AwtCanvas(g, 2f), w / 2, h / 2, -1, -1, 0f);
+        g.dispose();
+        ImageIO.write(image, "png", new File(out, name));
+        System.out.println("wrote " + name);
+    }
+
     static void paintGameBackdrop(Graphics2D g, int w, int h) {
         g.setPaint(new GradientPaint(0, 0, new java.awt.Color(96, 150, 214), 0, h, new java.awt.Color(48, 82, 52)));
         g.fillRect(0, 0, w, h);
@@ -251,12 +285,25 @@ public final class Preview {
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         paintGameBackdrop(g, w, h);
 
+        Hud hud = new Hud();
+        FakeData data = new FakeData();
+        // warm the FPS graph so the screenshot shows a moving line
+        BufferedImage scratch = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D sg = scratch.createGraphics();
+        AwtCanvas warm = new AwtCanvas(sg, 2f);
+        for (int i = 0; i < 26; i++) {
+            data.fps = 208 + Math.round((float) Math.sin(i * 0.62) * 22f) + (i % 4);
+            hud.render(warm, w / 2, h / 2, data);
+            Thread.sleep(105L);
+        }
+        sg.dispose();
+        data.fps = 241;
+
         Toasts.push("Toggle Sprint", true);
         Toasts.push("Fullbright", false);
         // let the slide-in finish so the screenshot shows the settled cards
         Thread.sleep(220L);
-        Hud hud = new Hud();
-        hud.render(new AwtCanvas(g, 2f), w / 2, h / 2, new FakeData());
+        hud.render(new AwtCanvas(g, 2f), w / 2, h / 2, data);
         g.dispose();
         ImageIO.write(image, "png", new File(out, name));
         System.out.println("wrote " + name);
@@ -427,9 +474,11 @@ public final class Preview {
     }
 
     static final class FakeData implements HudData {
+        int fps = 241;
+
         @Override
         public int fps() {
-            return 241;
+            return fps;
         }
 
         @Override
@@ -515,6 +564,21 @@ public final class Preview {
         @Override
         public HudData.Server server() {
             return new HudData.Server("play.vibecode.gg", 128);
+        }
+
+        @Override
+        public String biome() {
+            return "cherry_grove";
+        }
+
+        @Override
+        public int memoryUsed() {
+            return 512;
+        }
+
+        @Override
+        public int memoryMax() {
+            return 2048;
         }
 
         @Override

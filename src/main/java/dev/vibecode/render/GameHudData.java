@@ -285,6 +285,27 @@ public final class GameHudData implements HudData {
     }
 
     @Override
+    public String biome() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null || client.world == null) {
+            return "plains";
+        }
+        return client.world.getBiome(client.player.getBlockPos()).getKey()
+                .map(key -> key.getValue().getPath()).orElse("unknown");
+    }
+
+    @Override
+    public int memoryUsed() {
+        Runtime runtime = Runtime.getRuntime();
+        return (int) ((runtime.totalMemory() - runtime.freeMemory()) / (1024L * 1024L));
+    }
+
+    @Override
+    public int memoryMax() {
+        return (int) (Runtime.getRuntime().maxMemory() / (1024L * 1024L));
+    }
+
+    @Override
     public HudData.Server server() {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.isInSingleplayer()) {

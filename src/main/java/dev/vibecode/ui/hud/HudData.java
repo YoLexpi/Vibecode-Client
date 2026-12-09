@@ -100,6 +100,21 @@ public interface HudData {
         return "overworld";
     }
 
+    /** Biome id at the player's feet, such as "cherry_grove". */
+    default String biome() {
+        return "plains";
+    }
+
+    /** Java heap in use, in megabytes. */
+    default int memoryUsed() {
+        return 0;
+    }
+
+    /** Java heap ceiling, in megabytes. */
+    default int memoryMax() {
+        return 0;
+    }
+
     record Death(double x, double y, double z, String dimension) {
     }
 

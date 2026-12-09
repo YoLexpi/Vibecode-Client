@@ -30,6 +30,13 @@ public final class Hud {
     private static final float GAP = 3f;
     private static final float PILL_H = 17f;
     private static final String[] CARDINALS = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
+    private static final int FPS_BARS = 24;
+    private static final long FPS_SAMPLE_MS = 100L;
+
+    private final int[] fpsBars = new int[FPS_BARS];
+    private int fpsNext;
+    private long fpsSampledAt;
+    private boolean fpsReady;
 
     /** Bounds of every element drawn on the last frame, for the layout editor. */
     private static final Map<String, float[]> BOUNDS = new LinkedHashMap<>();
@@ -80,12 +87,25 @@ public final class Hud {
         if (on("fps")) {
             Seg[] segs = {new Seg(String.valueOf(data.fps()), 7.6f, true, Theme.TEXT),
                     new Seg(" FPS", 6.2f, false, Theme.TEXT_MUTED)};
-            colY = stack(c, "fps", colX, colY, screenW, screenH, Icons.BOLT, fpsColor(data.fps()), segs);
+            if (bool("fps", "graph", true)) {
+                colY = fpsStack(c, colX, colY, screenW, screenH, data.fps(), segs);
+            } else {
+                colY = stack(c, "fps", colX, colY, screenW, screenH, Icons.BOLT, fpsColor(data.fps()), segs);
+            }
         }
         if (on("ping")) {
             Seg[] segs = {new Seg(String.valueOf(data.ping()), 7.6f, true, Theme.TEXT),
                     new Seg(" MS", 6.2f, false, Theme.TEXT_MUTED)};
             colY = stack(c, "ping", colX, colY, screenW, screenH, Icons.WIFI, pingColor(data.ping()), segs);
+        }
+        if (on("memory")) {
+            int used = data.memoryUsed();
+            int max = data.memoryMax();
+            if (max > 0) {
+                Seg[] segs = {new Seg(String.valueOf(used), 7.4f, true, Theme.TEXT),
+                        new Seg(" / " + max + " MB", 6.2f, false, Theme.TEXT_MUTED)};
+                colY = stack(c, "memory", colX, colY, screenW, screenH, Icons.MONITOR, Theme.ACCENT2, segs);
+            }
         }
         if (on("coordinates")) {
             colY = stack(c, "coordinates", colX, colY, screenW, screenH, data);
@@ -122,6 +142,17 @@ public final class Hud {
                     new Seg(" B/S", 6.2f, false, Theme.TEXT_MUTED)};
             colY = stack(c, "speed", colX, colY, screenW, screenH, Icons.ARROW_UP_RIGHT, Theme.ACCENT2, segs);
         }
+        if (on("reach")) {
+            float distance = target == null ? -1f : target.distance();
+            if (distance < 0f && HudEditor.isActive()) {
+                distance = 3.2f;
+            }
+            if (distance >= 0f) {
+                Seg[] segs = {new Seg(String.format(Locale.ROOT, "%.2f", distance), 7.4f, true, Theme.TEXT),
+                        new Seg("  REACH", 6.2f, false, Theme.TEXT_MUTED)};
+                colY = stack(c, "reach", colX, colY, screenW, screenH, Icons.TARGET, Theme.ACCENT2, segs);
+            }
+        }
         if (on("clock")) {
             Seg[] segs = {new Seg(worldClock(data.worldTime()), 7.4f, true, Theme.TEXT),
                     new Seg(" TIME", 6.2f, false, Theme.TEXT_MUTED)};
@@ -136,6 +167,11 @@ public final class Hud {
                             new Seg("  " + server.players() + " ONLINE", 6.2f, false, Theme.TEXT_MUTED)}
                     : new Seg[]{new Seg(address, 7.2f, true, Theme.TEXT)};
             colY = stack(c, "serverinfo", colX, colY, screenW, screenH, Icons.CUBE, Theme.ACCENT2, segs);
+        }
+        if (on("biome")) {
+            Seg[] segs = {new Seg(titleCase(data.biome()), 7.2f, true, Theme.TEXT),
+                    new Seg("  BIOME", 6.2f, false, Theme.TEXT_MUTED)};
+            colY = stack(c, "biome", colX, colY, screenW, screenH, Icons.CUBE, Theme.GREEN, segs);
         }
         if (on("waypoint")) {
             Waypoints.Pos here = new Waypoints.Pos(data.x(), data.y(), data.z(), data.dimension());
@@ -347,7 +383,7 @@ public final class Hud {
         for (Seg seg : segments) {
             contentW += c.textWidth(seg.text, seg.size, seg.bold);
         }
-        return 8 + 9 + 5 + contentW + 9;
+        return 8 + 9 + 5 + contentW + 13;
     }
 
     private float pill(Canvas c, float x, float y, char icon, int iconColor, Seg... segments) {
@@ -362,6 +398,92 @@ public final class Hud {
             pen += c.textWidth(seg.text, seg.size, seg.bold);
         }
         return PILL_H;
+    }
+
+    /** FPS pill with a rolling bar graph of the last few seconds. */
+    private float fpsStack(Canvas c, float colX, float colY, int screenW, int screenH,
+                           int fps, Seg... segments) {
+        sampleFps(fps);
+        float textW = 0f;
+        for (Seg seg : segments) {
+            textW += c.textWidth(seg.text, seg.size, seg.bold);
+        }
+        float graphW = 30f;
+        float w = 8 + 9 + 5 + textW + 9 + graphW + 9;
+        float[] at = place("fps", colX, colY, w, PILL_H, screenW, screenH);
+        float x = at[0];
+        float y = at[1];
+        c.roundRect(x, y, w, PILL_H, 5f, Appearance.tint(0xC60B0D12));
+        c.roundRect(x, y, w, PILL_H, 5f, Appearance.tint(0x2A232936));
+        c.roundRect(x + 1, y + 1, w - 2, PILL_H - 2, 4.5f, Appearance.tint(0xC60B0D12));
+        c.icon(Icons.BOLT, x + 8, y + (PILL_H - 8.5f) / 2f, 8.5f, fpsColor(fps));
+        float pen = x + 22;
+        for (Seg seg : segments) {
+            c.text(seg.text, pen, y + (PILL_H - c.textHeight(seg.size)) / 2f, seg.size, seg.bold, seg.color);
+            pen += c.textWidth(seg.text, seg.size, seg.bold);
+        }
+        fpsGraph(c, pen + 9f, y + 4f, graphW, PILL_H - 8f);
+        record("fps", x, y, w, PILL_H);
+        return at[2] == 0f ? at[1] + PILL_H + GAP : colY;
+    }
+
+    /** Samples once per 100 ms so the graph shows the last 2.4 seconds. */
+    private void sampleFps(int fps) {
+        if (!fpsReady) {
+            for (int i = 0; i < fpsBars.length; i++) {
+                fpsBars[i] = fps;
+            }
+            fpsReady = true;
+            fpsSampledAt = System.currentTimeMillis();
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - fpsSampledAt < FPS_SAMPLE_MS) {
+            return;
+        }
+        fpsSampledAt = now;
+        fpsBars[fpsNext] = fps;
+        fpsNext = (fpsNext + 1) % FPS_BARS;
+    }
+
+    /** Sparkline of the sample history; neighbouring samples are blended. */
+    private void fpsGraph(Canvas c, float x, float y, float w, float h) {
+        int top = 120;
+        for (int value : fpsBars) {
+            top = Math.max(top, value);
+        }
+        top = Math.max(120, Math.round(top * 1.12f));
+        c.rect(x, y + h - 1f, w, 1f, Theme.scaleAlpha(Theme.TEXT_MUTED, 0.25f));
+        int columns = Math.max(1, Math.round(w));
+        for (int i = 0; i < columns; i++) {
+            float at = i * (FPS_BARS - 1) / (float) Math.max(1, columns - 1);
+            int lo = Math.min(FPS_BARS - 1, (int) at);
+            int hi = Math.min(FPS_BARS - 1, lo + 1);
+            float mix = at - lo;
+            int a = fpsBars[(fpsNext + lo) % FPS_BARS];
+            int b = fpsBars[(fpsNext + hi) % FPS_BARS];
+            int value = Math.round(a + (b - a) * mix);
+            float bar = h * Math.min(1f, value / (float) top);
+            c.rect(x + i, y + h - bar, 1f, 1.8f, Theme.scaleAlpha(fpsColor(value), 0.9f));
+        }
+    }
+
+    /** "cherry_grove" -> "Cherry Grove". */
+    private static String titleCase(String text) {
+        if (text == null || text.isEmpty()) {
+            return "Unknown";
+        }
+        StringBuilder out = new StringBuilder();
+        for (String word : text.replace('_', ' ').split(" ")) {
+            if (word.isEmpty()) {
+                continue;
+            }
+            if (out.length() > 0) {
+                out.append(' ');
+            }
+            out.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+        }
+        return out.length() == 0 ? "Unknown" : out.toString();
     }
 
     private float coordsWidth(Canvas c, HudData data) {

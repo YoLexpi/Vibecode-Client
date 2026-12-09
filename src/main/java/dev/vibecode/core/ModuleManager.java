@@ -63,7 +63,8 @@ public final class ModuleManager {
         for (Module module : MODULES.values()) {
             if (needle.isEmpty()
                     || module.name().toLowerCase(Locale.ROOT).contains(needle)
-                    || module.description().toLowerCase(Locale.ROOT).contains(needle)) {
+                    || module.description().toLowerCase(Locale.ROOT).contains(needle)
+                    || module.category().label.toLowerCase(Locale.ROOT).contains(needle)) {
                 list.add(module);
             }
         }

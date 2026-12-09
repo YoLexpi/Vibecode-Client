@@ -117,7 +117,10 @@ public final class Vibecode implements ClientModInitializer {
 
         // HUD elements, on by default so the overlay looks right on first launch
         register(new HudModule("watermark", "Watermark", "Vibecode badge", Icons.SPARKLE), true);
-        register(new HudModule("fps", "FPS Display", "Frames per second", Icons.BOLT), true);
+        HudModule fps = new HudModule("fps", "FPS Display", "Frames per second", Icons.BOLT);
+        fps.addSetting(new BoolSetting("graph", "Frame graph", true));
+        register(fps, true);
+        register(new HudModule("memory", "Memory", "Java heap in use", Icons.MONITOR), false);
         register(new HudModule("coordinates", "Coordinates", "Your position", Icons.MAP_PIN), true);
         HudModule facing = new HudModule("facing", "Facing", "Compass direction", Icons.COMPASS);
         facing.addSetting(new BoolSetting("degrees", "Degree readout", true));
@@ -129,6 +132,8 @@ public final class Vibecode implements ClientModInitializer {
         HudModule server = new HudModule("serverinfo", "Server Info", "Address and players", Icons.CUBE);
         server.addSetting(new BoolSetting("players", "Player count", true));
         register(server, true);
+        register(new HudModule("biome", "Biome", "Biome under your feet", Icons.CUBE), false);
+        register(new HudModule("reach", "Reach", "Distance to your target", Icons.TARGET), false);
 
         HudModule waypoint = new HudModule("waypoint", "Waypoint", "Nearest saved place", Icons.MAP_PIN);
         waypoint.addSetting(new BoolSetting("direction", "Direction", true));
